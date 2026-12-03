@@ -1,0 +1,146 @@
+# Template Output Paket Konten YouTube Alur Cerita Film
+
+Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`.
+
+---
+
+## 1. Struktur `naskah_alur_cerita.md`
+
+```markdown
+# Paket Konten YouTube: [Judul Film] ([Tahun jika diketahui])
+
+## 1. Info Film & Strategi Konten
+- **Judul Film:** ...
+- **Durasi Film Asli:** `HH:MM:SS`
+- **Target Durasi Video Recap:** ~XX menit (estimasi total ~X.XXX kata VO)
+- **Genre:** ...
+- **Gaya Narasi (Tone):** [Santai, Seru & Dramatis / Misterius & Menegangkan / Komedi & Roasting Ringan / Serius, Rapi & Analitis]
+- **Kesan / Review Singkat:** 2–3 kalimat penilaian jujur tentang kekuatan & daya tarik utama film ini.
+
+---
+
+## 2. Packaging YouTube (Judul, Thumbnail, SEO)
+
+### A. 5 Ide Judul Menarik
+1. ...
+2. ...
+3. ...
+4. ...
+5. ...
+
+### B. 3 Konsep Thumbnail
+1. **Konsep 1 (Paling Direkomendasikan):**
+   - **Frame Sumber:** `[HH:MM:SS]` (`thumbnails/thumb_01.jpg`)
+   - **Teks Thumbnail (2–4 kata):** "..."
+   - **Arahan Visual:** (misal: zoom wajah tokoh + warna kontras merah/kuning + panah/lingkaran tipis pada objek kunci)
+2. **Konsep 2:** ...
+3. **Konsep 3:** ...
+
+### C. Deskripsi SEO & Tag YouTube
+> [Paragraf pembuka 2–3 kalimat menarik tanpa spoiler ending]
+>
+> **Timestamp Video (sesuaikan setelah render final):**
+> - 00:00 Hook
+> - 00:30 Awal Cerita
+> - ...
+>
+> **Disclaimer:** Video ini merupakan rangkuman dan ulasan alur cerita film untuk tujuan hiburan dan edukasi sinema (Fair Use). Kami menyarankan untuk menonton film aslinya melalui platform resmi.
+>
+> **Hashtag:** #AlurCeritaFilm #ReviewFilm #RangkumanFilm #[Genre] #[JudulFilm]
+
+---
+
+## 3. Peta Karakter Utama (Referensi VO)
+- **[Nama Tokoh 1]:** peran singkat & ciri visual
+- **[Nama Tokoh 2]:** peran singkat & ciri visual
+
+---
+
+## 4. Naskah Narasi Siap Voice-Over (VO) + Timestamp Klip
+
+### [SEG-01] HOOK PEMBUKA (~25 detik | ~60 kata)
+- **Intonasi:** `[NADA PENASARAN / TEGANG]`
+- **Klip Video:**
+  - `01_hook_01.mp4` → `[00:45:10 - 00:45:15]` (deskripsi visual singkat)
+  - `01_hook_02.mp4` → `[00:45:18 - 00:45:23]` (deskripsi visual singkat)
+  - `01_hook_03.mp4` → `[00:02:12 - 00:02:17]` (transisi balik ke awal film)
+- **Naskah VO:**
+  > [Tulis narasi siap baca di sini...]
+
+### [SEG-02] BABAK 1 — PENGENALAN & PEMICU KONFLIK (~2 menit | ~300 kata)
+- **Intonasi:** `[NADA SANTAI -> MENINGKAT]`
+- **Klip Video:**
+  - `02_babak1_01.mp4` → `[00:03:05 - 00:03:11]` (...)
+  - `02_babak1_02.mp4` → `[00:05:40 - 00:05:46]` (...)
+  - ...
+- **Naskah VO:**
+  > [Tulis narasi siap baca di sini...]
+
+### [SEG-03] BABAK 2 — ESKALASI & KONFLIK UTAMA
+*(Pecah Babak 2 menjadi 3–5 segmen kecil agar nyaman dibaca VO dan mudah diedit!)*
+
+### [SEG-0X] BABAK 3 — KLIMAKS, PLOT TWIST & ENDING
+*(Pastikan resolusi & nasib tokoh utama dijelaskan tuntas.)*
+
+### [SEG-FINAL] PENUTUP, MINI-REVIEW & CTA (~30 detik | ~70 kata)
+- **Intonasi:** `[NADA HANGAT & INTERAKTIF]`
+- **Klip Video:**
+  - `99_outro_01.mp4` → `[01:52:10 - 01:52:16]` (adegan penutup ikonik)
+- **Naskah VO:**
+  > [Mini-review + pertanyaan pancing komentar + ajakan like/subscribe]
+
+---
+
+## 5. Catatan Editing & Kepatuhan Hak Cipta
+- Gunakan klip hasil potong (`clips_all.zip`) yang sudah di-mute dan diurutkan sesuai nomor segmen.
+- Tambahkan BGM bebas hak cipta (YouTube Audio Library / Epidemic Sound) yang berubah suasana sesuai babak.
+- Catatan: Editing teknis (`--safe-edit`) tidak menjamin 100% bebas klaim Content ID; jaga durasi tiap klip pendek (4–6 detik) dan pastikan narasi VO terus mendominasi.
+```
+
+---
+
+## 2. Skema `clips_plan.json`
+
+File ini dibaca langsung oleh `scripts/cut_clips.py`:
+
+```json
+{
+  "movie_title": "Judul Film",
+  "tone": "santai_dramatis",
+  "thumbnail_frames": [
+    {
+      "filename": "thumb_01.jpg",
+      "timestamp": "00:45:12",
+      "note": "Ekspresi tegang tokoh utama di adegan puncak"
+    },
+    {
+      "filename": "thumb_02.jpg",
+      "timestamp": "01:12:30",
+      "note": "Momen plot twist"
+    },
+    {
+      "filename": "thumb_03.jpg",
+      "timestamp": "01:48:05",
+      "note": "Adegan klimaks paling sinematik"
+    }
+  ],
+  "clips": [
+    {
+      "id": "01_hook_01",
+      "segment": "SEG-01 Hook",
+      "start": "00:45:10",
+      "end": "00:45:15",
+      "description": "Tokoh utama membuka pintu ruangan rahasia",
+      "vo_cue": "Bayangkan kamu terbangun di..."
+    },
+    {
+      "id": "02_babak1_01",
+      "segment": "SEG-02 Babak 1",
+      "start": "00:03:05",
+      "end": "00:03:11",
+      "description": "Kehidupan normal tokoh utama sebelum kejadian",
+      "vo_cue": "Semua bermula tiga hari sebelumnya..."
+    }
+  ]
+}
+```

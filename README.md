@@ -29,7 +29,7 @@ alur-cerita-film-skill/
 │   ├── tone-guides.md                # Panduan genre & pemetaan Multi-BGM 5 Mood
 │   └── output-template.md            # Skema naskah, vo_script.json, bgm_map.json, clips_plan.json
 └── scripts/
-    ├── extract_movie_pack.py         # Ekstraksi dialog + storyboard visual film
+    ├── extract_movie_pack.py         # Ekstraksi dialog + storyboard + Auto-SFX Peaks + Drill-Down 2s & Cut Detector
     ├── generate_vo.py                # Gemini 3.8 TTS + zero-drift PCM master + timeline_manifest.json
     ├── analyze_bgm_library.py        # Auto-tagging koleksi BGM YouTube Audio Library
     ├── mix_vo_bgm.py                 # Multi-BGM Dinamis + Audio-Pivot Mute Engine

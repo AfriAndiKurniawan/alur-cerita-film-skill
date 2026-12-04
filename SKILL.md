@@ -26,7 +26,7 @@ Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB*
 - `references/channel-persona.md` — **WAJIB DIBACA**: Standar v3.0 **Bang Vigor (Vigor Film)** (bahasa semi-formal storytelling ala *Mr.Babao*, sapaan `"bray"` hemat & ikonik, struktur 5 babak, TTS style prompt hangat & dalam, aman monetisasi YouTube).
 - `references/tone-guides.md` — Panduan gaya penceritaan & pemetaan **Multi-BGM 5 Mood** per genre film.
 - `references/output-template.md` — Template baku `naskah_alur_cerita.md` dan skema JSON v3.0 (`vo_script.json`, `bgm_map.json`, `clips_plan.json`).
-- `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (`storyboards/sheet_XX.jpg`).
+- `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, lembar storyboard visual (`storyboards/sheet_XX.jpg`), **Auto-Deteksi Puncak SFX & Jeda Hening Dramatis (`sfx_peaks.json` + `audio_peaks_report.md`)**, serta **Drill-Down Storyboard Rapat + Deteksi Cut Kamera Asli (`--zoom-ranges --zoom-step 2.0 --detect-cuts`)**.
 - `scripts/generate_vo.py` — Generator VO v3.0 (`gemini-3.8-flash-tts` / fallback `gemini-3.8-flash-lite-tts`, `id-id-podcaster-1`, `--speed 1.0`, bebas napas, jeda padat `260ms`, `--resume`) yang otomatis menyusun `voice_over_full.mp3` **zero-drift PCM**, `vo_manifest.csv`, dan **`timeline_manifest.json`** (slot Cold Open, Title Card, Audio-Pivot, Pre-Outro & span Multi-BGM).
 - `scripts/analyze_bgm_library.py` — Deteksi otomatis mood/tempo/vokal dari folder `BGM_YouTube_Audio_Library` di Google Drive.
 - `scripts/mix_vo_bgm.py` — Auto-Mix v3.0 **Multi-BGM Dinamis & Audio-Pivot Engine** (otomatis pindah lagu antar babak + mute bersih pada Cold Open, Title Card & semua klip suara asli film; kalibrasi `-15.5 dB` / `-15.5 LUFS` ala Mr.Babao).
@@ -51,7 +51,7 @@ Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB*
 1. Cek file film & folder asalnya di Drive (`gdrive readonly info` + `gdrive readonly ls`) untuk mencari `.srt`/`.ass`/`.vtt` pendamping.
 2. Unduh ke folder kerja scratch (misal `<scratch>/vigor_<slug_film>/movie.mp4`). Jangan pernah mengubah/menghapus file asli user.
 
-### Tahap 2 — Ekstraksi Dialog & Storyboard Visual
+### Tahap 2 — Ekstraksi Dialog, Puncak SFX Audio & Storyboard Visual
 ```bash
 python3 "<SKILL_DIR>/scripts/extract_movie_pack.py" \
   --video "<WORK_DIR>/movie.mp4" \
@@ -59,13 +59,13 @@ python3 "<SKILL_DIR>/scripts/extract_movie_pack.py" \
   --interval 45 \
   --grid 4x4
 ```
-Gunakan `--sub` jika ada subtitle eksternal, atau `--transcribe` jika tidak ada subtitle sama sekali.
+Gunakan `--sub` jika ada subtitle eksternal, atau `--transcribe` jika tidak ada subtitle sama sekali. Skrip ini kini otomatis menghasilkan **`audio_peaks_report.md` & `sfx_peaks.json`** (kandidat terbaik Cold Open, puncak SFX/ledakan, dan jeda hening dramatis!).
 
-### Tahap 3 — "Menonton" Film Secara Utuh (Dialog + Storyboard)
-1. Baca seluruh `dialogue_chunks/` dan inspeksi semua `storyboards/sheet_XX.jpg` via `view_file`.
+### Tahap 3 — "Menonton" Film Secara Utuh (Dialog + Audio Peaks + Storyboard)
+1. Baca seluruh `dialogue_chunks/`, baca **`audio_peaks_report.md`**, dan inspeksi semua `storyboards/sheet_XX.jpg` via `view_file`.
 2. Catat khusus untuk standar v3.0:
-   - **3–5 Shot Cold Open Terbaik** (`1.5–2.2s` + suara/SFX asli paling menegangkan).
-   - **8–14 Momen Audio-Pivot Bridge** (durasi `2.5–8.0s` — dialog ikonik, teriakan, ledakan, atau keheningan emosional beserta terjemahan Indonesia singkat untuk subtitle gaya Netflix — utamakan pada titik perpindahan suasana/BGM!).
+   - **3–5 Shot Cold Open Terbaik** (gunakan kandidat di `audio_peaks_report.md`, `1.5–2.2s` + suara/SFX asli paling menegangkan).
+   - **8–14 Momen Audio-Pivot Bridge** (kombinasikan `top_sfx_peaks` + `dramatic_silence_drops` + dialog kunci, durasi `2.5–8.0s`, beserta terjemahan Indonesia singkat untuk subtitle gaya Netflix — utamakan pada titik perpindahan suasana/BGM!).
    - **5–8 Shot Hangat/Emosional untuk Ending Flashback Montage** (momen penting dari awal–tengah film yang relevan dengan pesan moral akhir).
    - **Cek Hardsub / Banner Iklan** di bagian bawah film sumber (catat `--crop-bottom`, misal `0.14`).
    - **Audit Sensor YouTube-Safe** (darah/luka parah/vulgar → tandai `"blur"` di Fase 2).
@@ -110,18 +110,28 @@ Gunakan `--sub` jika ada subtitle eksternal, atau `--transcribe` jika tidak ada 
 
 ## FASE 2 — CLEAN CINEMA 24FPS AUTO-EDIT (HANYA SETELAH FASE 1 DISETUJUI!)
 
-### Tahap 6 — Rancang `clips_plan.json` v3.0 (Runtut Kronologis & Elastis)
-1. **Slot `__cold_open__`:** 3–5 klip cepat (`1.5–2.2s`, `"keep_audio": true`) + 1 klip `"type": "black_pause"` (`2.5s`).
-2. **Slot `01_intro`:** Klip pengantar film dengan `"fade_in": 0.5` di klip pertama.
-3. **Slot `__title_card__`:** 1 klip `"type": "title_card"`, `"text": "JUDUL FILM TAHUN"`.
-4. **Slot Badan Cerita (`02_...` dst.):**
+### Tahap 6 — Drill-Down Adegan Rapat & Rancang `clips_plan.json` v3.0 (Presisi Detik!)
+1. **WAJIB Drill-Down Storyboard Rapat (`2 detik`) + Deteksi Cut Kamera** pada adegan kunci (Cold Open, Audio-Pivot Bridges, Klimaks, Ending Flashback) sebelum menetapkan timestamp `start`/`end`:
+   ```bash
+   python3 "<SKILL_DIR>/scripts/extract_movie_pack.py" \
+     --video "<WORK_DIR>/movie.mp4" \
+     --out "<WORK_DIR>/pack" \
+     --zoom-ranges "00:12:30-00:13:30,00:45:00-00:46:30,01:25:00-01:26:30" \
+     --zoom-step 2.0 \
+     --detect-cuts
+   ```
+   Inspeksi `storyboards/zoom_*.jpg` dan `scene_cuts.json` agar setiap titik potong pas pada batas cut kamera asli (bukan memotong di tengah gerakan!).
+2. **Slot `__cold_open__`:** 3–5 klip cepat (`1.5–2.2s`, `"keep_audio": true`) + 1 klip `"type": "black_pause"` (`2.5s`).
+3. **Slot `01_intro`:** Klip pengantar film dengan `"fade_in": 0.5` di klip pertama.
+4. **Slot `__title_card__`:** 1 klip `"type": "title_card"`, `"text": "JUDUL FILM TAHUN"`.
+5. **Slot Badan Cerita (`02_...` dst.):**
    - Klip pertama pasca Title Card diberi `"fade_in": 0.4`.
    - Seluruh klip disusun **100% runtut kronologis mengikuti adegan film** (*Scene-Flow Compression*: potong bagian lambat di dalam adegan, biarkan durasi shot elastis `1.5s–10.0s` sesuai konteks — **NOL acak klip, NOL `zoompan` palsu**!).
    - Setiap slot `<seg_id>__break` diisi 1–2 klip `"keep_audio": true` (suara asli film murni!) + `"audio_subtitle"` terjemahan Indonesia singkat (gaya Netflix bersih tanpa kotak hitam) bila ada dialog berbahasa asing.
-5. **Slot `99_outro__pre` & `99_outro`:**
+6. **Slot `99_outro__pre` & `99_outro`:**
    - `99_outro__pre`: `"type": "black_pause"` (`5.5s`).
    - `99_outro`: **Ending Flashback Montage** (6–10 klip momen hangat/emosional dari sepanjang film, durasi `2.5–4.5s`).
-6. **Sensor YouTube-Safe (`blur`) & 3 `thumbnail_frames` Full HD bersih.**
+7. **Sensor YouTube-Safe (`blur`) & 3 `thumbnail_frames` Full HD bersih.**
 
 ### Tahap 7 — Render Video Final Clean Cinema 1080p 24fps (`VigorFilm_Final.mp4`)
 ```bash

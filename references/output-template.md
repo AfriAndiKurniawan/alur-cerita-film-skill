@@ -144,3 +144,34 @@ File ini dibaca langsung oleh `scripts/cut_clips.py`:
   ]
 }
 ```
+
+---
+
+## 3. Skema `vo_script.json` (untuk `scripts/generate_vo.py`)
+
+File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio Voice-Over lewat Google AI Studio (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`).
+
+> **Penting:** Gemini 3.8 TTS membaca field `text` secara verbatim (apa adanya). Jangan tulis instruksi seperti `[JEDA DRAMATIS]` di dalam `text`; pindahkan arahan emosi/gaya ke field `style`, dan gunakan tag vokal inline resmi seperti `<short pause>`, `<long pause>`, `<sigh>`, atau `<laugh>`.
+
+```json
+{
+  "movie_title": "Judul Film",
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Charon",
+  "tone": "santai_dramatis",
+  "segments": [
+    {
+      "id": "01_hook",
+      "title": "Hook Pembuka",
+      "style": "suspenseful, curious, dramatic Indonesian YouTube movie narrator",
+      "text": "Bayangkan kamu terbangun di tengah ruangan besi terkunci, <short pause> dan di depanmu ada tombol merah dengan hitungan mundur sepuluh menit."
+    },
+    {
+      "id": "02_babak1",
+      "title": "Babak 1 - Awal Cerita",
+      "text": "Semua bermula tiga hari sebelumnya, saat Bima menjalani hari biasanya di bengkel kecil pinggir kota..."
+    }
+  ]
+}
+```
+

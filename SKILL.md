@@ -1,6 +1,6 @@
 ---
 name: alur-cerita-film
-description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket konten YouTube Alur Cerita Film lengkap: naskah narasi siap voice-over (4 pilihan gaya sesuai genre), daftar timestamp adegan, ide judul/thumbnail/SEO, serta auto-potong klip video pendek dengan FFmpeg dan upload hasilnya kembali ke Google Drive. Gunakan saat user ingin mereview film, merangkum alur cerita film, membuat skrip YouTube alur cerita, atau memberikan link/file film di Google Drive untuk diceritakan ulang."
+description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket konten YouTube Alur Cerita Film lengkap: naskah narasi siap voice-over (4 pilihan gaya sesuai genre), audio Voice-Over otomatis lewat Google AI Studio (Gemini 3.8 Flash TTS), daftar timestamp adegan, ide judul/thumbnail/SEO, serta auto-potong klip video pendek dengan FFmpeg dan upload hasilnya kembali ke Google Drive. Gunakan saat user ingin mereview film, merangkum alur cerita film, membuat skrip atau voice-over YouTube alur cerita, atau memberikan link/file film di Google Drive untuk diceritakan ulang."
 ---
 
 # Alur Cerita Film (YouTube Movie Recap Pipeline)
@@ -8,14 +8,16 @@ description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau f
 Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang (termasuk film 2+ jam di Google Drive atau lokal) menjadi paket produksi konten **YouTube Alur Cerita Film** siap pakai:
 
 1. **Naskah Narasi Siap Voice-Over (VO)** lengkap dari Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup, dengan **timestamp klip** di setiap segmen.
-2. **Paket Packaging YouTube**: 5 ide judul menarik, 3 konsep thumbnail (+ gambar frame asli dari film), dan deskripsi SEO.
-3. **Auto-Potong Klip Pendek (`ffmpeg`)** terurut per segmen naskah, siap drag-and-drop ke CapCut / Premiere Pro, dan di-upload kembali ke Google Drive.
+2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`) lengkap dengan kontrol gaya & intonasi per segmen.
+3. **Paket Packaging YouTube**: 5 ide judul menarik, 3 konsep thumbnail (+ gambar frame asli dari film), dan deskripsi SEO.
+4. **Auto-Potong Klip Pendek (`ffmpeg`)** terurut per segmen naskah, siap drag-and-drop ke CapCut / Premiere Pro, dan di-upload kembali ke Google Drive.
 
 ## Resource Bundled
 
 - `references/tone-guides.md` — Panduan 4 gaya penceritaan (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis) beserta formula hook, transisi, dan tempo VO.
-- `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, dan skema `clips_plan.json`.
+- `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json`.
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (contact sheet) dari video panjang.
+- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
 - `scripts/cut_clips.py` — Auto-cut klip pendek per adegan dari `clips_plan.json` dengan opsi mute audio & mode transformasi ringan.
 
 ---
@@ -33,14 +35,15 @@ Sebelum memproses video, pastikan dependensi berikut tersedia:
    ```bash
    pip install Pillow
    ```
-4. **Opsional Speech-to-Text (`faster-whisper`)** — hanya diperlukan jika film **tidak punya subtitle** tertanam maupun file `.srt` terpisah:
+4. **API Key Google AI Studio (`GEMINI_TTS_API_KEY`)** — untuk menghasilkan audio Voice-Over otomatis lewat Gemini 3.8 TTS. Jika belum ada di environment, minta user menyimpannya lewat `<credential-card kind="raw_secret" env-var="GEMINI_TTS_API_KEY" ...>` (jangan pernah meminta atau mencetak API key di chat).
+5. **Opsional Speech-to-Text (`faster-whisper`)** — hanya diperlukan jika film **tidak punya subtitle** tertanam maupun file `.srt` terpisah:
    ```bash
    pip install faster-whisper
    ```
 
 ---
 
-## Alur Kerja (5 Tahap)
+## Alur Kerja (6 Tahap)
 
 ### Tahap 1 — Ambil Film & Subtitle dari Google Drive
 
@@ -104,9 +107,9 @@ Output di `<WORK_DIR>/pack/`:
 
 ---
 
-### Tahap 4 — Menyusun Paket Konten YouTube & `clips_plan.json`
+### Tahap 4 — Menyusun Paket Konten YouTube, `clips_plan.json` & `vo_script.json`
 
-Baca `references/output-template.md` dan susun dua file utama di `<WORK_DIR>/output/`:
+Baca `references/output-template.md` dan susun tiga file utama di `<WORK_DIR>/output/`:
 
 1. **`naskah_alur_cerita.md`** (juga sajikan sebagai artifact markdown yang rapi untuk user):
    - **Ringkasan Proyek & Review Singkat**: judul film, durasi asli, target durasi video recap (~10–18 menit), gaya narasi yang dipakai, skor/kesan singkat.
@@ -128,9 +131,35 @@ Baca `references/output-template.md` dan susun dua file utama di `<WORK_DIR>/out
 2. **`clips_plan.json`** (skema lengkap ada di `references/output-template.md`):
    - Berisi daftar terurut semua klip yang dirujuk dalam naskah, plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
 
+3. **`vo_script.json`** (skema lengkap ada di `references/output-template.md`):
+   - Berisi teks narasi bersih siap baca per segmen (tanpa tag `[JEDA]` non-resmi; ganti dengan tag resmi Gemini 3.8 TTS seperti `<short pause>`, `<sigh>`, `<laugh>` dan pindahkan arahan emosi ke field `style`).
+
 ---
 
-### Tahap 5 — Auto-Potong Klip (FFmpeg) & Upload ke Google Drive
+### Tahap 5 — Generate Audio Voice-Over (Google AI Studio — Gemini 3.8 TTS)
+
+Jika `GEMINI_TTS_API_KEY` tersedia (dan user tidak menolak pembuatan VO):
+
+```bash
+python3 "<SKILL_DIR>/scripts/generate_vo.py" \
+  --script "<WORK_DIR>/output/vo_script.json" \
+  --out "<WORK_DIR>/output/vo" \
+  --model gemini-3.8-flash-tts \
+  --voice Charon \
+  --delay 2.0 \
+  --resume
+```
+
+- Gunakan `--model gemini-3.8-flash-tts` untuk kualitas studio paling ekspresif, atau `--model gemini-3.8-flash-lite-tts` jika ingin lebih cepat / hemat kuota.
+- Suara default `Charon` (narator pria berat/sinematik), atau sesuaikan dengan permintaan user (`Puck`, `Kore`, `Fenrir`, `Aoede`, `Orus`, `Zephyr`, atau custom `voice_...` ID dari Google AI Studio).
+- Output di `<WORK_DIR>/output/vo/`:
+  - `vo_segments/01_hook.mp3`, `02_babak1.mp3`, ... (audio per segmen)
+  - `voice_over_full.mp3` (gabungan utuh seluruh VO, sudah dinormalisasi loudness untuk YouTube)
+  - `vo_manifest.csv` (durasi & timestamp presisi setiap segmen di dalam `voice_over_full.mp3`)
+
+---
+
+### Tahap 6 — Auto-Potong Klip (FFmpeg) & Upload ke Google Drive
 
 1. Jalankan `scripts/cut_clips.py`:
    ```bash
@@ -144,7 +173,7 @@ Baca `references/output-template.md` dan susun dua file utama di `<WORK_DIR>/out
    - `--mute` menghapus audio asli film (standar konten alur cerita yang memakai VO + BGM sendiri). Hapus flag ini hanya jika user ingin mempertahankan suara asli.
    - `--safe-edit` menerapkan zoom/crop halus `1.04x`, warna sedikit disesuaikan, dan membersihkan metadata asli agar visual lebih transformatif. *(Selalu ingatkan user bahwa editing teknis tidak menjamin 100% bebas klaim Content ID; narasi transformatif & durasi klip pendek tetap kunci utama.)*
    - Script otomatis mengekstrak juga 3 gambar **kandidat thumbnail PNG/JPG** dari `thumbnail_frames` ke folder `thumbnails/` dan membuat `clips_manifest.csv` sebagai panduan editor di CapCut/Premiere.
-   - Jika jumlah klip banyak (misal > 30 klip), buat juga arsip `clips_all.zip` (tanpa kompresi ulang video, `zip -0`) agar user bisa mengunduh semua klip sekaligus dari Google Drive dengan 1 klik!
+   - Arsip `clips_all.zip` (tanpa kompresi ulang video) otomatis dibuat agar user bisa mengunduh semua klip sekaligus dari Google Drive dengan 1 klik.
 
 2. **Upload Hasil ke Google Drive:**
    - Buat folder hasil baru di Google Drive (di dalam folder yang sama dengan film asal jika memungkinkan, atau di root Drive user jika tidak ada parent):
@@ -153,6 +182,7 @@ Baca `references/output-template.md` dan susun dua file utama di `<WORK_DIR>/out
      ```
    - Upload paket hasil:
      - `naskah_alur_cerita.md`
+     - `voice_over_full.mp3`, `vo_manifest.csv`, dan folder `vo_segments/` (jika VO dibuat)
      - `clips_plan.json` & `clips_manifest.csv`
      - Gambar kandidat thumbnail (`thumb_01.jpg`, `thumb_02.jpg`, `thumb_03.jpg`)
      - Arsip `clips_all.zip` (dan/atau subfolder `clips/` jika jumlah klip sedikit ≤ 25 file, atau sesuai permintaan user)

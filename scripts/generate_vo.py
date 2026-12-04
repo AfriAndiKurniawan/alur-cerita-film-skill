@@ -1,0 +1,578 @@
+#!/usr/bin/env python3
+"""
+Generator audio Voice-Over (VO) otomatis menggunakan Google AI Studio
+(Gemini 3.8 Flash TTS / Gemini 3.8 Flash-Lite TTS) untuk skill Alur Cerita Film.
+
+Fitur:
+- Menggunakan endpoint resmi Gemini API v1beta dengan speechMetadata.style dan tag jeda (<short pause>, <sigh>, dll).
+- Membaca API key dari environment variable (prioritas: GEMINI_TTS_API_KEY -> GOOGLE_AI_STUDIO_API_KEY -> GEMINI_API_KEY).
+- Memecah segmen panjang secara cerdas di batas kalimat agar stabil dan tidak terpotong.
+- Retry otomatis dengan backoff saat rate limit (HTTP 429/503) + dukungan --resume.
+- Post-processing FFmpeg: trim fade-out halus, ekspor MP3 per segmen, gabung jadi voice_over_full.mp3 dengan jeda antar segmen, dan buat vo_manifest.csv berisi durasi & timestamp presisi.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+
+TONE_STYLE_PRESETS: dict[str, str] = {
+    "santai_dramatis": (
+        "Engaging, natural, dramatic Indonesian YouTube movie recap narrator, "
+        "expressive pacing, clear pronunciation, warm cinematic storytelling"
+    ),
+    "misterius_tegang": (
+        "Calm, low-pitched, suspenseful, mysterious Indonesian thriller narrator, "
+        "deliberate slower pacing with dramatic tension"
+    ),
+    "komedi_roasting": (
+        "Lively, witty, playful, slightly sarcastic Indonesian comedy movie narrator, "
+        "energetic and conversational tone"
+    ),
+    "serius_analitis": (
+        "Articulate, composed, thoughtful Indonesian film essay narrator, "
+        "steady authoritative pacing and clear diction"
+    ),
+}
+
+DEFAULT_MODEL = "gemini-3.8-flash-tts"
+DEFAULT_VOICE = "Charon"
+
+
+def run_cmd(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=check,
+    )
+
+
+def format_ts(seconds: float) -> str:
+    sec = max(0, int(round(seconds)))
+    h = sec // 3600
+    m = (sec % 3600) // 60
+    s = sec % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def sanitize_filename(name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_\-]+", "_", name.strip())
+    return cleaned.strip("_") or "segment"
+
+
+def get_api_key() -> str:
+    for env_name in ("GEMINI_TTS_API_KEY", "GOOGLE_AI_STUDIO_API_KEY", "GEMINI_API_KEY"):
+        val = os.environ.get(env_name, "").strip()
+        if val:
+            return val
+    return ""
+
+
+def get_audio_duration(audio_path: Path) -> float:
+    res = run_cmd(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(audio_path),
+        ],
+        check=False,
+    )
+    try:
+        return float(res.stdout.strip() or 0.0)
+    except ValueError:
+        return 0.0
+
+
+def split_text_chunks(text: str, max_chars: int = 1400) -> list[str]:
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return []
+    if len(text) <= max_chars:
+        return [text]
+
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks: list[str] = []
+    buf = ""
+    for sent in sentences:
+        if not buf:
+            buf = sent
+        elif len(buf) + 1 + len(sent) <= max_chars:
+            buf = f"{buf} {sent}"
+        else:
+            chunks.append(buf)
+            buf = sent
+    if buf:
+        chunks.append(buf)
+
+    # Jika masih ada satu kalimat super panjang, potong di koma/spasi
+    final_chunks: list[str] = []
+    for ch in chunks:
+        if len(ch) <= max_chars:
+            final_chunks.append(ch)
+        else:
+            words = ch.split(" ")
+            cur = ""
+            for w in words:
+                if len(cur) + 1 + len(w) <= max_chars:
+                    cur = f"{cur} {w}".strip()
+                else:
+                    if cur:
+                        final_chunks.append(cur)
+                    cur = w
+            if cur:
+                final_chunks.append(cur)
+    return final_chunks
+
+
+def build_voice_config(voice: str) -> dict[str, Any]:
+    # Mendukung prebuilt voiceName (misal Charon, Kore, Puck) maupun stored custom voice ID (voice_...)
+    if voice.startswith("voice_") or voice.startswith("voicekey_"):
+        return {"voice": voice}
+    return {"prebuiltVoiceConfig": {"voiceName": voice}}
+
+
+def call_gemini_tts(
+    api_key: str,
+    model: str,
+    voice: str,
+    text: str,
+    style: str,
+    max_retries: int = 4,
+) -> tuple[bytes, str]:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    part: dict[str, Any] = {"text": text}
+    if style:
+        part["speechMetadata"] = {"style": style}
+
+    payload = {
+        "contents": [{"parts": [part]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": build_voice_config(voice)},
+        },
+    }
+    data_bytes = json.dumps(payload).encode("utf-8")
+
+    last_err = ""
+    for attempt in range(1, max_retries + 1):
+        req = urllib.request.Request(
+            url,
+            data=data_bytes,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            cands = body.get("candidates") or []
+            if not cands:
+                raise RuntimeError(f"Respon tanpa kandidat audio: {str(body)[:300]}")
+            parts = cands[0].get("content", {}).get("parts") or []
+            for p in parts:
+                inline = p.get("inlineData") or p.get("inline_data")
+                if inline and inline.get("data"):
+                    raw_audio = base64.b64decode(inline["data"])
+                    mime = inline.get("mimeType") or inline.get("mime_type") or "audio/wav"
+                    return raw_audio, mime
+            raise RuntimeError(f"Tidak ditemukan inlineData audio pada respon: {str(body)[:300]}")
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")[:400]
+            last_err = f"HTTP {e.code}: {err_body}"
+            if e.code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                wait_s = min(60, 4 * (2 ** (attempt - 1)))
+                print(
+                    f"[INFO] Rate limit/server sibuk ({e.code}), coba lagi dalam {wait_s}s "
+                    f"(percobaan {attempt}/{max_retries})...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(wait_s)
+                continue
+            raise RuntimeError(last_err) from e
+        except Exception as e:
+            last_err = str(e)
+            if attempt < max_retries:
+                wait_s = 3 * attempt
+                time.sleep(wait_s)
+                continue
+            raise RuntimeError(last_err) from e
+
+    raise RuntimeError(last_err or "Gagal menghubungi Gemini TTS API")
+
+
+def write_raw_audio(raw_bytes: bytes, mime: str, target_wav: Path) -> None:
+    if raw_bytes[:4] == b"RIFF" or "wav" in mime.lower():
+        target_wav.write_bytes(raw_bytes)
+        return
+    # Fallback jika raw PCM L16 24kHz mono
+    tmp_pcm = target_wav.with_suffix(".pcm")
+    tmp_pcm.write_bytes(raw_bytes)
+    run_cmd(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "s16le",
+            "-ar",
+            "24000",
+            "-ac",
+            "1",
+            "-i",
+            str(tmp_pcm),
+            str(target_wav),
+        ]
+    )
+    tmp_pcm.unlink(missing_ok=True)
+
+
+def clean_and_encode_segment(
+    wav_parts: list[Path],
+    out_mp3: Path,
+    trim_tail_ms: int = 40,
+    pause_between_parts_ms: int = 250,
+) -> None:
+    cleaned_parts: list[Path] = []
+    for idx, wp in enumerate(wav_parts):
+        dur = get_audio_duration(wp)
+        c_wav = wp.with_name(f"{wp.stem}_clean_{idx}.wav")
+        # Potong sangat halus di ujung akhir (~40ms) + fade-out 30ms agar bersih dari trailing static
+        trim_sec = max(0.2, dur - (trim_tail_ms / 1000.0)) if dur > 0.5 else dur
+        fade_start = max(0.0, trim_sec - 0.03)
+        af = f"atrim=0:{trim_sec:.3f},afade=t=out:st={fade_start:.3f}:d=0.03"
+        run_cmd(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(wp),
+                "-af",
+                af,
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                str(c_wav),
+            ]
+        )
+        cleaned_parts.append(c_wav)
+
+    if len(cleaned_parts) == 1:
+        run_cmd(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(cleaned_parts[0]),
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "192k",
+                str(out_mp3),
+            ]
+        )
+    else:
+        sil_wav = out_mp3.with_name(f"_sil_{out_mp3.stem}.wav")
+        run_cmd(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"anullsrc=r=24000:cl=mono:d={pause_between_parts_ms / 1000.0:.3f}",
+                str(sil_wav),
+            ]
+        )
+        concat_txt = out_mp3.with_name(f"_concat_{out_mp3.stem}.txt")
+        with concat_txt.open("w", encoding="utf-8") as f:
+            for i, cp in enumerate(cleaned_parts):
+                f.write(f"file '{cp}'\n")
+                if i < len(cleaned_parts) - 1:
+                    f.write(f"file '{sil_wav}'\n")
+        run_cmd(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_txt),
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "192k",
+                str(out_mp3),
+            ]
+        )
+        sil_wav.unlink(missing_ok=True)
+        concat_txt.unlink(missing_ok=True)
+
+    for cp in cleaned_parts:
+        cp.unlink(missing_ok=True)
+
+
+def concat_full_vo(segment_mp3s: list[Path], out_full_mp3: Path, pause_ms: int = 600) -> None:
+    if not segment_mp3s:
+        return
+    if len(segment_mp3s) == 1:
+        shutil.copyfile(segment_mp3s[0], out_full_mp3)
+        return
+
+    tmp_dir = out_full_mp3.parent / "_tmp_concat"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    sil_mp3 = tmp_dir / "silence.mp3"
+    run_cmd(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=r=24000:cl=mono:d={pause_ms / 1000.0:.3f}",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "192k",
+            str(sil_mp3),
+        ]
+    )
+
+    concat_txt = tmp_dir / "list.txt"
+    with concat_txt.open("w", encoding="utf-8") as f:
+        for i, seg in enumerate(segment_mp3s):
+            safe_p = str(seg).replace("'", "'\\''")
+            f.write(f"file '{safe_p}'\n")
+            if i < len(segment_mp3s) - 1:
+                f.write(f"file '{sil_mp3}'\n")
+
+    run_cmd(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_txt),
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "192k",
+            str(out_full_mp3),
+        ]
+    )
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Buat audio Voice-Over YouTube dari vo_script.json menggunakan Google AI Studio (Gemini 3.8 TTS)."
+    )
+    parser.add_argument("--script", required=True, help="Path file vo_script.json.")
+    parser.add_argument("--out", required=True, help="Folder output audio VO.")
+    parser.add_argument(
+        "--model",
+        default=None,
+        help=f"Override model TTS (misal gemini-3.8-flash-tts atau gemini-3.8-flash-lite-tts). Default: {DEFAULT_MODEL}.",
+    )
+    parser.add_argument(
+        "--voice",
+        default=None,
+        help=f"Override suara (misal Charon, Kore, Puck, Fenrir, Aoede, atau custom voice_... ID). Default: {DEFAULT_VOICE}.",
+    )
+    parser.add_argument(
+        "--pause-ms",
+        type=int,
+        default=600,
+        help="Jeda antar segmen pada voice_over_full.mp3 dalam milidetik. Default: 600.",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=2.0,
+        help="Jeda detik antar request API agar ramah kuota/rate-limit. Default: 2.0.",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Lewati segmen yang file MP3-nya sudah ada di folder output.",
+    )
+    args = parser.parse_args()
+
+    for tool in ("ffmpeg", "ffprobe"):
+        if shutil.which(tool) is None:
+            print(f"[ERROR] '{tool}' tidak ditemukan di PATH.", file=sys.stderr)
+            return 1
+
+    api_key = get_api_key()
+    if not api_key:
+        print(
+            "[ERROR] API key Google AI Studio tidak ditemukan. Set GEMINI_TTS_API_KEY.",
+            file=sys.stderr,
+        )
+        return 1
+
+    script_path = Path(args.script).expanduser().resolve()
+    if not script_path.exists():
+        print(f"[ERROR] File script tidak ditemukan: {script_path}", file=sys.stderr)
+        return 1
+
+    data = json.loads(script_path.read_text(encoding="utf-8"))
+    model = args.model or data.get("model") or DEFAULT_MODEL
+    voice = args.voice or data.get("voice") or DEFAULT_VOICE
+    tone = data.get("tone") or "santai_dramatis"
+    default_style = data.get("style") or TONE_STYLE_PRESETS.get(
+        tone, TONE_STYLE_PRESETS["santai_dramatis"]
+    )
+    segments = data.get("segments") or []
+
+    out_dir = Path(args.out).expanduser().resolve()
+    seg_dir = out_dir / "vo_segments"
+    tmp_dir = out_dir / "_tmp_wav"
+    seg_dir.mkdir(parents=True, exist_ok=True)
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    created_mp3s: list[Path] = []
+    manifest_rows: list[dict[str, Any]] = []
+    cursor_sec = 0.0
+    pause_sec = args.pause_ms / 1000.0
+
+    for idx, seg in enumerate(segments, start=1):
+        seg_id = sanitize_filename(str(seg.get("id") or f"{idx:02d}_seg"))
+        title = str(seg.get("title") or seg_id)
+        text = str(seg.get("text") or "").strip()
+        style = str(seg.get("style") or default_style).strip()
+        seg_voice = str(seg.get("voice") or voice).strip()
+
+        if not text:
+            continue
+
+        out_mp3 = seg_dir / f"{seg_id}.mp3"
+        if args.resume and out_mp3.exists() and out_mp3.stat().st_size > 1000:
+            print(f"[SKIP] {out_mp3.name} sudah ada (--resume).", file=sys.stderr, flush=True)
+        else:
+            chunks = split_text_chunks(text, max_chars=1400)
+            wav_parts: list[Path] = []
+            for c_idx, chunk in enumerate(chunks, start=1):
+                print(
+                    f"[TTS] {seg_id} (bagian {c_idx}/{len(chunks)}) -> model={model}, voice={seg_voice}...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                raw_audio, mime = call_gemini_tts(
+                    api_key=api_key,
+                    model=model,
+                    voice=seg_voice,
+                    text=chunk,
+                    style=style,
+                )
+                part_wav = tmp_dir / f"{seg_id}_p{c_idx:02d}.wav"
+                write_raw_audio(raw_audio, mime, part_wav)
+                wav_parts.append(part_wav)
+                if args.delay > 0:
+                    time.sleep(args.delay)
+
+            clean_and_encode_segment(wav_parts, out_mp3)
+            for wp in wav_parts:
+                wp.unlink(missing_ok=True)
+
+        dur = round(get_audio_duration(out_mp3), 2)
+        start_in_full = round(cursor_sec, 2)
+        end_in_full = round(cursor_sec + dur, 2)
+        cursor_sec = end_in_full + pause_sec
+
+        created_mp3s.append(out_mp3)
+        manifest_rows.append(
+            {
+                "order": idx,
+                "id": seg_id,
+                "title": title,
+                "filename": out_mp3.name,
+                "voice": seg_voice,
+                "duration_sec": dur,
+                "start_in_full_hms": format_ts(start_in_full),
+                "end_in_full_hms": format_ts(end_in_full),
+                "word_count": len(text.split()),
+            }
+        )
+
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    full_mp3 = out_dir / "voice_over_full.mp3"
+    if created_mp3s:
+        concat_full_vo(created_mp3s, full_mp3, pause_ms=args.pause_ms)
+
+    manifest_path = out_dir / "vo_manifest.csv"
+    with manifest_path.open("w", encoding="utf-8", newline="") as f:
+        fieldnames = [
+            "order",
+            "id",
+            "title",
+            "filename",
+            "voice",
+            "duration_sec",
+            "start_in_full_hms",
+            "end_in_full_hms",
+            "word_count",
+        ]
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(manifest_rows)
+
+    result = {
+        "model": model,
+        "voice": voice,
+        "tone": tone,
+        "segments_generated": len(created_mp3s),
+        "full_vo_file": full_mp3.name if full_mp3.exists() else None,
+        "full_vo_duration_hms": format_ts(get_audio_duration(full_mp3)) if full_mp3.exists() else "00:00:00",
+        "manifest_csv": manifest_path.name,
+    }
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

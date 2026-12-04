@@ -157,14 +157,14 @@ File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio 
 {
   "movie_title": "Judul Film",
   "model": "gemini-3.8-flash-tts",
-  "voice": "Charon",
+  "voice": "Fenrir",
   "tone": "santai_dramatis",
   "segments": [
     {
       "id": "01_hook",
       "title": "Hook Pembuka",
-      "style": "suspenseful, curious, dramatic Indonesian YouTube movie narrator",
-      "text": "Bayangkan kamu terbangun di tengah ruangan besi terkunci, <short pause> dan di depanmu ada tombol merah dengan hitungan mundur sepuluh menit."
+      "style": "Energetic, curious, dramatic Indonesian YouTube movie storyteller, punchy engaging pacing, builds strong intrigue",
+      "text": "Bayangkan kamu terbangun di tengah ruangan besi terkunci, <short pause> dan di depanmu ada tombol merah dengan hitungan mundur sepuluh menit. Pertanyaannya, gimana ceritanya orang biasa bisa terjebak sampai sejauh ini? Duduk santai, kita bedah dari menit pertama."
     },
     {
       "id": "02_babak1",

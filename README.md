@@ -8,15 +8,12 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
    - Mengambil film & subtitle pendamping langsung dari **Google Drive** (`gdrive`).
    - Otomatis mengekstrak subtitle tertanam (`.mkv`/`.mp4`) atau file `.srt`/`.ass`/`.vtt` eksternal, dengan fallback transkripsi otomatis via `faster-whisper`.
    - Mengekstrak lembar **Storyboard Visual** (grid contact sheet 4×4 dengan label timestamp tajam) menggunakan *fast input seeking* FFmpeg sehingga agen AI benar-benar melihat adegan visual & ekspresi tokoh.
-2. **Naskah Narasi Siap Voice-Over (4 Gaya Penceritaan)**
-   - **Santai, Seru & Dramatis** *(default gaya channel alur cerita YouTube Indonesia)*
-   - **Misterius & Menegangkan** *(thriller, horor, plot twist)*
-   - **Komedi & Roasting Ringan** *(komedi, film absurd)*
-   - **Serius, Rapi & Analitis** *(drama mendalam, biopik, bedah makna)*
-   - Otomatis menyesuaikan genre film, atau bisa dipilih manual di prompt.
-3. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS)**
-   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia yang natural dan ekspresif menggunakan `gemini-3.8-flash-tts` (atau `gemini-3.8-flash-lite-tts`).
-   - Mendukung kontrol intonasi per segmen (`speechMetadata.style`), tag jeda alami (`<short pause>`, `<sigh>`), normalisasi loudness YouTube, ekspor MP3 per segmen, gabungan `voice_over_full.mp3`, dan `vo_manifest.csv`.
+2. **Naskah Narasi Berkarakter + 4 Gaya Penceritaan**
+   - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas: *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *observasi pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, dan kontras serius saat klimaks).
+   - Mendukung 4 mode sesuai genre (*Santai & Dramatis*, *Misterius & Menegangkan*, *Komedi & Roasting Ringan*, *Serius & Analitis*).
+3. **Audio Voice-Over Otomatis (`Fenrir`) + Auto-Mix Musik Latar BGM**
+   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia menggunakan **`gemini-3.8-flash-tts`** dengan suara pria default **`Fenrir`** (bisa diganti sesuai permintaan).
+   - Otomatis mengambil musik latar bebas hak cipta dari folder Google Drive **`BGM_YouTube_Audio_Library`** lalu mencampurnya via FFmpeg dengan **looping crossfade mulus**, **sidechain auto-ducking** (musik otomatis mengecil saat narator bicara), dan normalisasi `-14 LUFS` standar YouTube (`voice_over_with_bgm.mp3`).
 4. **Paket Packaging YouTube**
    - 5 ide judul menarik & aman.
    - 3 konsep thumbnail beserta file gambar frame asli beresolusi penuh dari film.
@@ -32,11 +29,13 @@ alur-cerita-film-skill/
 ├── SKILL.md                        # Instruksi utama skill & alur kerja 6 tahap
 ├── README.md                       # Dokumentasi proyek
 ├── references/
+│   ├── channel-persona.md          # Ciri khas pembawaan narasi channel & profil suara Fenrir
 │   ├── tone-guides.md              # Panduan 4 gaya narasi VO & checklist penulisan
 │   └── output-template.md          # Template naskah YouTube, vo_script.json & clips_plan.json
 └── scripts/
     ├── extract_movie_pack.py       # Ekstrak metadata, dialog bertimestamp & storyboard visual
     ├── generate_vo.py              # Generator audio Voice-Over otomatis via Google AI Studio TTS
+    ├── mix_vo_bgm.py               # Auto-mix VO + BGM YouTube Audio Library (loop + auto-ducking)
     └── cut_clips.py                # Auto-cut klip per adegan, thumbnail, CSV manifest & ZIP
 ```
 
@@ -44,11 +43,11 @@ alur-cerita-film-skill/
 
 Setelah skill aktif di Antigravity (atau AI agent lain yang mendukung format `SKILL.md`):
 
-1. Pastikan `GEMINI_TTS_API_KEY` (API key dari Google AI Studio) sudah tersimpan jika ingin membuat audio Voice-Over otomatis.
-2. Upload film kamu ke **Google Drive** (opsional: sekalian upload file `.srt` di folder yang sama agar analisis jauh lebih cepat dan akurat).
-3. Cukup kirim pesan seperti:
-   - *"Tolong buatkan alur cerita film dari link Google Drive ini: `<URL_DRIVE>` lengkap dengan Voice-Over dan potongan klipnya."*
-   - *"Review film `JudulFilm.mkv` di Drive pakai gaya misterius & menegangkan, suara Charon, lalu upload semua hasilnya ke Drive."*
+1. Pastikan `GEMINI_TTS_API_KEY` (API key dari Google AI Studio) sudah tersimpan untuk Voice-Over otomatis.
+2. *(Opsional, sekali setup)* Upload 3–5 lagu instrumental dari YouTube Audio Library ke folder Google Drive **`BGM_YouTube_Audio_Library`** (`misteri_tegang.mp3`, `drama_sedih.mp3`, `santai_cerita.mp3`, `aksi_seru.mp3`, `komedi_ringan.mp3`).
+3. Upload film kamu ke **Google Drive** (opsional: sekalian upload file `.srt` di folder yang sama agar analisis jauh lebih cepat dan akurat).
+4. Cukup kirim pesan seperti:
+   - *"/goal Buatkan alur cerita film dari link Google Drive ini: `<URL_DRIVE>` lengkap dengan Voice-Over, musik latar BGM, dan potongan klipnya."*
 
 ## ⚙️ Prasyarat Teknis (Otomatis Dicek oleh Skill)
 

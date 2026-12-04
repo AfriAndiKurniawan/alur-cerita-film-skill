@@ -7,17 +7,19 @@ description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau f
 
 Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang (termasuk film 2+ jam di Google Drive atau lokal) menjadi paket produksi konten **YouTube Alur Cerita Film** siap pakai:
 
-1. **Naskah Narasi Siap Voice-Over (VO)** lengkap dari Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup, dengan **timestamp klip** di setiap segmen.
-2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`) lengkap dengan kontrol gaya & intonasi per segmen.
+1. **Naskah Narasi Siap Voice-Over (VO)** lengkap dari Cold Open Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup, dengan **ciri khas pembawaan channel** (`references/channel-persona.md`) dan **timestamp klip** di setiap segmen.
+2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS, suara default `Fenrir`)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`), plus **auto-mix musik latar (BGM)** dari folder Google Drive `BGM_YouTube_Audio_Library` dengan *auto-ducking* (`voice_over_with_bgm.mp3`).
 3. **Paket Packaging YouTube**: 5 ide judul menarik, 3 konsep thumbnail (+ gambar frame asli dari film), dan deskripsi SEO.
 4. **Auto-Potong Klip Pendek (`ffmpeg`)** terurut per segmen naskah, siap drag-and-drop ke CapCut / Premiere Pro, dan di-upload kembali ke Google Drive.
 
 ## Resource Bundled
 
-- `references/tone-guides.md` — Panduan 4 gaya penceritaan (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis) beserta formula hook, transisi, dan tempo VO.
+- `references/channel-persona.md` — **WAJIB DIBACA**: Ciri khas pembawaan narasi channel (suara `Fenrir`, formula 3-in-1 teman nongkrong + roasting ringan + pengamat film tajam, Cold Open Hook, julukan tokoh, celetukan 1 kalimat, dan mode serius saat klimaks).
+- `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis).
 - `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json`.
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (contact sheet) dari video panjang.
-- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
+- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `Fenrir`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
+- `scripts/mix_vo_bgm.py` — Auto-mix Voice-Over + musik latar BGM (YouTube Audio Library) dengan looping crossfade mulus, sidechain auto-ducking, dan normalisasi `-14 LUFS` standar YouTube.
 - `scripts/cut_clips.py` — Auto-cut klip pendek per adegan dari `clips_plan.json` dengan opsi mute audio & mode transformasi ringan.
 
 ---
@@ -97,8 +99,9 @@ Output di `<WORK_DIR>/pack/`:
    - Penampilan/ciri visual tokoh, ekspresi wajah, lokasi/latar, dan adegan aksi atau horor yang tidak terucap di dialog.
    - Momen paling sinematik/ikonik untuk kandidat **Thumbnail** (catat timestamp persisnya!).
 3. Jika ada adegan penting yang kurang jelas di grid (misal teks di layar, ekspresi kunci, atau twist akhir), jalankan ulang `extract_movie_pack.py --focus START-END --interval 4 --only-frames` lalu lihat frame tersebut dengan `view_file`.
-4. **Pilih Gaya Penceritaan (Tone):**
-   - Baca `references/tone-guides.md`.
+4. **Terapkan Ciri Khas Pembawaan Channel & Pilih Gaya (Tone):**
+   - **WAJIB baca `references/channel-persona.md`** dan `references/tone-guides.md` sebelum menulis satu kalimat pun.
+   - Selalu pertahankan identitas 3-in-1 channel (*teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*), **Cold Open Hook + kalimat transisi khas**, **julukan singkat tokoh sampingan**, dan **kontras serius saat klimaks**.
    - Jika user meminta gaya tertentu, ikuti. Jika user tidak menyebut gaya, **otomatis sesuaikan dengan genre film** (dan tulis gaya yang dipilih di bagian atas output agar user bisa meminta ganti bila mau):
      - Action / Sci-Fi / Petualangan / Drama Populer → **Santai, Seru & Dramatis**
      - Thriller / Horor / Misteri / Psychological → **Misterius & Menegangkan**
@@ -109,7 +112,7 @@ Output di `<WORK_DIR>/pack/`:
 
 ### Tahap 4 — Menyusun Paket Konten YouTube, `clips_plan.json` & `vo_script.json`
 
-Baca `references/output-template.md` dan susun tiga file utama di `<WORK_DIR>/output/`:
+Baca `references/channel-persona.md` dan `references/output-template.md`, lalu susun tiga file utama di `<WORK_DIR>/output/`:
 
 1. **`naskah_alur_cerita.md`** (juga sajikan sebagai artifact markdown yang rapi untuk user):
    - **Ringkasan Proyek & Review Singkat**: judul film, durasi asli, target durasi video recap (~10–18 menit), gaya narasi yang dipakai, skor/kesan singkat.
@@ -118,8 +121,8 @@ Baca `references/output-template.md` dan susun tiga file utama di `<WORK_DIR>/ou
      - **3 Konsep Thumbnail** (timestamp frame asli, teks singkat 2–4 kata, arahan ekspresi/warna).
      - **Deskripsi SEO YouTube** (ringkasan bebas spoiler besar, daftar chapter estimasi, hashtag, dan catatan Fair Use).
    - **Naskah Narasi Siap Voice-Over**:
-     - Bahasa Indonesia mengalir, alami diucapkan lisan (hindari kalimat kaku ala terjemahan mesin).
-     - Struktur: **Hook (0–30 detik)** → **Babak 1** → **Babak 2** → **Babak 3 & Ending** → **Penutup / Mini-Review & CTA**.
+     - Bahasa Indonesia mengalir sesuai **`references/channel-persona.md`** (alami diucapkan lisan, tidak kaku ala terjemahan mesin).
+     - Struktur: **Cold Open Hook + Transisi Khas (0–25 detik)** → **Babak 1** → **Babak 2** → **Babak 3 & Ending (mode serius/sinematik)** → **Penutup / Mini-Review & CTA**.
      - Setiap segmen mencantumkan:
        - Estimasi durasi baca VO (~145 kata/menit).
        - Petunjuk intonasi singkat (`[JEDA]`, `[TEGANG]`, `[NADA SANTAI]`).
@@ -132,30 +135,41 @@ Baca `references/output-template.md` dan susun tiga file utama di `<WORK_DIR>/ou
    - Berisi daftar terurut semua klip yang dirujuk dalam naskah, plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
 
 3. **`vo_script.json`** (skema lengkap ada di `references/output-template.md`):
-   - Berisi teks narasi bersih siap baca per segmen (tanpa tag `[JEDA]` non-resmi; ganti dengan tag resmi Gemini 3.8 TTS seperti `<short pause>`, `<sigh>`, `<laugh>` dan pindahkan arahan emosi ke field `style`).
+   - Berisi teks narasi bersih siap baca per segmen (tanpa tag `[JEDA]` non-resmi; ganti dengan tag resmi Gemini 3.8 TTS seperti `<short pause>`, `<sigh>`, `<laugh>` dan pindahkan arahan emosi ke field `style` khusus `Fenrir` sesuai `references/channel-persona.md`).
 
 ---
 
-### Tahap 5 — Generate Audio Voice-Over (Google AI Studio — Gemini 3.8 TTS)
+### Tahap 5 — Generate Audio Voice-Over (`Fenrir`) & Auto-Mix Musik Latar (BGM)
 
-Jika `GEMINI_TTS_API_KEY` tersedia (dan user tidak menolak pembuatan VO):
+1. **Generate Voice-Over via Google AI Studio (`gemini-3.8-flash-tts`):**
+   Jika `GEMINI_TTS_API_KEY` tersedia (dan user tidak menolak pembuatan VO):
+   ```bash
+   python3 "<SKILL_DIR>/scripts/generate_vo.py" \
+     --script "<WORK_DIR>/output/vo_script.json" \
+     --out "<WORK_DIR>/output/vo" \
+     --model gemini-3.8-flash-tts \
+     --voice Fenrir \
+     --delay 2.0 \
+     --resume
+   ```
+   - Suara default permanen channel adalah **`Fenrir`** (bisa dioverride dengan `--voice` jika user meminta suara lain seperti `Charon`, `Orus`, `Puck`, `Kore`, atau custom `voice_...` ID).
+   - Output di `<WORK_DIR>/output/vo/`: `vo_segments/*.mp3`, `voice_over_full.mp3`, dan `vo_manifest.csv`.
 
-```bash
-python3 "<SKILL_DIR>/scripts/generate_vo.py" \
-  --script "<WORK_DIR>/output/vo_script.json" \
-  --out "<WORK_DIR>/output/vo" \
-  --model gemini-3.8-flash-tts \
-  --voice Charon \
-  --delay 2.0 \
-  --resume
-```
-
-- Gunakan `--model gemini-3.8-flash-tts` untuk kualitas studio paling ekspresif, atau `--model gemini-3.8-flash-lite-tts` jika ingin lebih cepat / hemat kuota.
-- Suara default `Charon` (narator pria berat/sinematik), atau sesuaikan dengan permintaan user (`Puck`, `Kore`, `Fenrir`, `Aoede`, `Orus`, `Zephyr`, atau custom `voice_...` ID dari Google AI Studio).
-- Output di `<WORK_DIR>/output/vo/`:
-  - `vo_segments/01_hook.mp3`, `02_babak1.mp3`, ... (audio per segmen)
-  - `voice_over_full.mp3` (gabungan utuh seluruh VO, sudah dinormalisasi loudness untuk YouTube)
-  - `vo_manifest.csv` (durasi & timestamp presisi setiap segmen di dalam `voice_over_full.mp3`)
+2. **Auto-Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**
+   - Cek isi folder BGM di Google Drive user:
+     ```bash
+     gdrive readonly search --name-exact "BGM_YouTube_Audio_Library" --type folder --json
+     gdrive readonly ls <BGM_FOLDER_ID> --max 50
+     ```
+   - Jika terdapat file audio (`.mp3`/`.wav`) di folder tersebut, pilih lagu yang paling sesuai dengan genre/suasana film (misal `misteri_tegang.mp3`, `drama_sedih.mp3`, `santai_cerita.mp3`, `aksi_seru.mp3`, `komedi_ringan.mp3`), unduh ke `<WORK_DIR>/bgm.mp3`, lalu jalankan:
+     ```bash
+     python3 "<SKILL_DIR>/scripts/mix_vo_bgm.py" \
+       --vo "<WORK_DIR>/output/vo/voice_over_full.mp3" \
+       --bgm "<WORK_DIR>/bgm.mp3" \
+       --out "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
+       --bgm-db -17.0
+     ```
+   - Hasilnya adalah **`voice_over_with_bgm.mp3`** (sudah looping mulus, *sidechain auto-ducking* otomatis mengecil saat `Fenrir` bicara, dan normalisasi `-14 LUFS` standar YouTube). Jika folder BGM masih kosong, beri tahu user singkat agar bisa meng-upload lagu YouTube Audio Library ke folder tersebut.
 
 ---
 
@@ -182,7 +196,7 @@ python3 "<SKILL_DIR>/scripts/generate_vo.py" \
      ```
    - Upload paket hasil:
      - `naskah_alur_cerita.md`
-     - `voice_over_full.mp3`, `vo_manifest.csv`, dan folder `vo_segments/` (jika VO dibuat)
+     - `voice_over_full.mp3` (VO bersih), `voice_over_with_bgm.mp3` (VO + musik latar BGM jika tersedia), `vo_manifest.csv`, dan folder `vo_segments/`
      - `clips_plan.json` & `clips_manifest.csv`
      - Gambar kandidat thumbnail (`thumb_01.jpg`, `thumb_02.jpg`, `thumb_03.jpg`)
      - Arsip `clips_all.zip` (dan/atau subfolder `clips/` jika jumlah klip sedikit ≤ 25 file, atau sesuai permintaan user)

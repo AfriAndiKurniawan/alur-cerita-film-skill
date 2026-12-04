@@ -31,25 +31,26 @@ from typing import Any
 
 TONE_STYLE_PRESETS: dict[str, str] = {
     "santai_dramatis": (
-        "Engaging, natural, dramatic Indonesian YouTube movie recap narrator, "
-        "expressive pacing, clear pronunciation, warm cinematic storytelling"
+        "Engaging, lively, natural Indonesian YouTube movie recap male storyteller, "
+        "conversational like a sharp friend with light witty charm, expressive pacing, "
+        "shifting to grounded cinematic intensity on dramatic moments"
     ),
     "misterius_tegang": (
-        "Calm, low-pitched, suspenseful, mysterious Indonesian thriller narrator, "
-        "deliberate slower pacing with dramatic tension"
+        "Focused, sharp, suspenseful, mysterious Indonesian thriller male storyteller, "
+        "deliberate controlled pacing with gripping tension and subtle analytical insight"
     ),
     "komedi_roasting": (
-        "Lively, witty, playful, slightly sarcastic Indonesian comedy movie narrator, "
-        "energetic and conversational tone"
+        "Lively, witty, playful, slightly sarcastic Indonesian comedy movie male narrator, "
+        "energetic conversational tone with punchy comedic timing"
     ),
     "serius_analitis": (
-        "Articulate, composed, thoughtful Indonesian film essay narrator, "
-        "steady authoritative pacing and clear diction"
+        "Articulate, insightful, composed Indonesian film essay male narrator, "
+        "clear diction, sharp observational tone, and steady dramatic pacing"
     ),
 }
 
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
-DEFAULT_VOICE = "Charon"
+DEFAULT_VOICE = "Fenrir"
 
 
 def run_cmd(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:

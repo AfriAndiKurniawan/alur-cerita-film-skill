@@ -90,9 +90,13 @@ def get_duration(media_path: Path) -> float:
             "-of",
             "default=noprint_wrappers=1:nokey=1",
             str(media_path),
-        ]
+        ],
+        check=False,
     )
-    return float(res.stdout.strip() or 0.0)
+    try:
+        return float((res.stdout or "").strip())
+    except ValueError:
+        return 0.0
 
 
 def find_font() -> str | None:

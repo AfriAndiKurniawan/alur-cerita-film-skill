@@ -201,6 +201,26 @@ def call_gemini_tts(
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", errors="replace")[:800]
             last_err = f"HTTP {e.code}: {err_body}"
+            # Jika kuota harian (RPD) Free Tier gemini-3.8-flash-tts habis, langsung fallback ke lite-tts
+            if (
+                e.code == 429
+                and model == "gemini-3.8-flash-tts"
+                and ("per day" in err_body.lower() or "free_tier_requests" in err_body.lower())
+            ):
+                print(
+                    "[INFO] Kuota harian gemini-3.8-flash-tts habis — otomatis beralih ke "
+                    "gemini-3.8-flash-lite-tts (suara tetap sama)...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return call_gemini_tts(
+                    api_key=api_key,
+                    model="gemini-3.8-flash-lite-tts",
+                    voice=voice,
+                    text=text,
+                    style=style,
+                    max_retries=max_retries,
+                )
             if e.code in (429, 500, 502, 503, 504) and attempt < max_retries:
                 m_delay = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', err_body)
                 if m_delay:

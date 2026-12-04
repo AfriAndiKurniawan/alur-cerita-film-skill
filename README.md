@@ -34,9 +34,10 @@ alur-cerita-film-skill/
 │   └── output-template.md          # Template naskah YouTube, vo_script.json & clips_plan.json
 └── scripts/
     ├── extract_movie_pack.py       # Ekstrak metadata, dialog bertimestamp & storyboard visual
-    ├── generate_vo.py              # Generator audio Voice-Over otomatis via Google AI Studio TTS
+    ├── generate_vo.py              # Generator audio Voice-Over otomatis + auto-jeda & pangkas dead-air
+    ├── analyze_bgm_library.py      # Deteksi otomatis mood/genre musik BGM tanpa perlu rename file
     ├── mix_vo_bgm.py               # Auto-mix VO + BGM YouTube Audio Library (loop + auto-ducking)
-    ├── render_recap_video.py       # Auto-editor & renderer video final 1080p 30fps (zoom/slowmo/flip/grade/watermark)
+    ├── render_recap_video.py       # Auto-editor & renderer video final 1080p 30fps (zoom/slowmo/flip/blur/grade/watermark)
     └── cut_clips.py                # Alternatif pemotong klip cepat tanpa render video penuh
 ```
 
@@ -44,8 +45,8 @@ alur-cerita-film-skill/
 
 Setelah skill aktif di Antigravity (atau AI agent lain yang mendukung format `SKILL.md`):
 
-1. Pastikan `GEMINI_TTS_API_KEY` (API key dari Google AI Studio) sudah tersimpan untuk Voice-Over otomatis.
-2. *(Opsional, sekali setup)* Upload 3–5 lagu instrumental dari YouTube Audio Library ke folder Google Drive **`BGM_YouTube_Audio_Library`** (`misteri_tegang.mp3`, `drama_sedih.mp3`, `santai_cerita.mp3`, `aksi_seru.mp3`, `komedi_ringan.mp3`).
+1. Pastikan `GEMINI_TTS_API_KEY` (API key dari Google AI Studio) sudah tersimpan untuk Voice-Over & analisis BGM otomatis.
+2. *(Opsional, sekali setup)* Upload beberapa lagu instrumental dari YouTube Audio Library ke folder Google Drive **`BGM_YouTube_Audio_Library`** — **tidak perlu repot ganti nama file**, karena `analyze_bgm_library.py` akan mendengarkan & mendeteksi mood/genre tiap lagu otomatis dan menyimpannya ke `bgm_catalog.json`.
 3. Upload film kamu ke **Google Drive** (opsional: sekalian upload file `.srt` di folder yang sama agar analisis jauh lebih cepat dan akurat).
 4. Cukup kirim pesan seperti:
    - *"/goal Buatkan alur cerita film dari link Google Drive ini: `<URL_DRIVE>` lengkap dengan Voice-Over, musik latar BGM, dan potongan klipnya."*

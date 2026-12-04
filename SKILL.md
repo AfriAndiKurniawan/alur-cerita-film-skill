@@ -18,7 +18,8 @@ Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang 
 - `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis).
 - `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json` (termasuk field `segment_id`, `effect`, `flip`).
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (contact sheet) dari video panjang.
-- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `id-id-podcaster-1`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
+- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `id-id-podcaster-1`) dengan pemecah kalimat panjang, auto-jeda adaptif, pangkas dead-air, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
+- `scripts/analyze_bgm_library.py` — Deteksi otomatis mood, tempo, energi, dan vokal dari koleksi musik BGM tanpa perlu rename file, simpan cache `bgm_catalog.json`, dan pilih lagu paling cocok untuk genre film.
 - `scripts/mix_vo_bgm.py` — Auto-mix Voice-Over + musik latar BGM (YouTube Audio Library) dengan looping crossfade mulus, sidechain auto-ducking, dan normalisasi `-14 LUFS` standar YouTube.
 - `scripts/render_recap_video.py` — Auto-editor & renderer video final 1080p 30fps (`VigorFilm_Final.mp4`) + ekstrak klip terpisah (`clips_all.zip`), `thumbnails/`, dan `clips_manifest.csv`.
 - `scripts/cut_clips.py` — Alternatif pemotong klip cepat tanpa efek/render penuh (jika user hanya ingin potongan mentah cepat).
@@ -159,17 +160,24 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
    - **Auto-Adjust Jeda VO:** Skrip otomatis memangkas *dead air* hening kepanjangan (>0.75s → 0.42s) di dalam setiap segmen, mengatur jeda adaptif antar segmen (`Hook`: 950ms, `Babak normal`: 600ms, `Klimaks/Twist`: 1100ms, atau sesuai `pause_after_ms`), dan mencatat `slot_duration_sec` presisi di `vo_manifest.csv` agar video selalu sinkron tanpa geser.
    - Output di `<WORK_DIR>/output/vo/`: `vo_segments/*.mp3`, `voice_over_full.mp3`, dan `vo_manifest.csv`.
 
-2. **Auto-Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**
-   - Cek isi folder BGM di Google Drive user:
+2. **Auto-Deteksi Mood & Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**
+   - Cek isi folder BGM di Google Drive user (termasuk `bgm_catalog.json` jika sudah pernah dianalisis):
      ```bash
      gdrive readonly search --name-exact "BGM_YouTube_Audio_Library" --type folder --json
      gdrive readonly ls <BGM_FOLDER_ID> --max 50
      ```
-   - Jika terdapat file audio (`.mp3`/`.wav`) di folder tersebut, pilih lagu yang paling sesuai dengan genre/suasana film (misal `misteri_tegang.mp3`, `drama_sedih.mp3`, `santai_cerita.mp3`, `aksi_seru.mp3`, `komedi_ringan.mp3`), unduh ke `<WORK_DIR>/bgm.mp3`, lalu jalankan:
+   - **User TIDAK perlu memberi nama genre/mood pada file musik!** Unduh file audio yang ada (plus `bgm_catalog.json` jika ada) ke `<WORK_DIR>/bgm_lib/`, lalu jalankan `scripts/analyze_bgm_library.py` agar AI otomatis "mendengarkan" setiap lagu baru (cuplikan 30 detik), mendeteksi mood/energi/vokal, menyimpan cache `bgm_catalog.json`, dan langsung memilih 1 lagu instrumental paling cocok untuk genre film:
+     ```bash
+     python3 "<SKILL_DIR>/scripts/analyze_bgm_library.py" \
+       --dir "<WORK_DIR>/bgm_lib" \
+       --pick-for "<genre dan suasana film, misal: thriller misteri gelap>"
+     ```
+   - Jika `tracks_analyzed_now > 0`, upload/update `bgm_catalog.json` kembali ke folder `BGM_YouTube_Audio_Library` di Drive supaya di proyek berikutnya analisis langsung instan dari cache!
+   - Mix lagu terpilih dengan `voice_over_full.mp3`:
      ```bash
      python3 "<SKILL_DIR>/scripts/mix_vo_bgm.py" \
        --vo "<WORK_DIR>/output/vo/voice_over_full.mp3" \
-       --bgm "<WORK_DIR>/bgm.mp3" \
+       --bgm "<WORK_DIR>/bgm_lib/<selected_filename>" \
        --out "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
        --bgm-db -17.0
      ```

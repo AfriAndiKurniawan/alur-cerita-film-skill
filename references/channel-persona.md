@@ -12,7 +12,7 @@ File ini adalah **identitas wajib** untuk setiap naskah dan audio Voice-Over yan
 - **Suara Permanen (Google AI Studio — `gemini-3.8-flash-tts` / fallback `gemini-3.8-flash-lite-tts`):** **`id-id-podcaster-1`**
   *(Suara pria asli Indonesia `id-ID` — penyiar/podcaster Jakarta usia 28 tahun: jernih, percaya diri, aksen Indonesia natural, stabil untuk durasi panjang)*
 - **Kecepatan & Kebersihan Audio VO (`generate_vo.py` v2):**
-  - Tempo VO otomatis dipercepat halus **`--speed 1.07`** (7% lebih cepat & mengalir, pitch tetap natural).
+  - Tempo VO dijaga **normal natural (`--speed 1.0`)** sesuai preferensi Bang Vigor (ritme cepat & mengalir didapat dari penghapusan napas & jeda padat, bukan mempercepat suara).
   - **Suara tarikan napas wajib dihilangkan** (`highpass=f=85` + `agate` otomatis aktif).
   - **Jeda antar kalimat & antar segmen dipadatkan singkat** (`silenceremove` >0.20s → 0.14s; jeda antar segmen default **`260ms`**) agar narasi terus mengalir cepat seperti channel recap profesional.
 
@@ -80,10 +80,10 @@ Saat menceritakan adegan sensitif (kekerasan, luka, kematian, narkoba, dewasa), 
 
 ## 6. Checklist Wajib Sebelum Finalisasi Naskah (Fase 1)
 
-- [ ] **Durasi minimum terpenuhi:** Naskah minimal **2.700–3.400 kata** (dengan tempo `1.07x` & jeda padat, pastikan audio VO final **≥ 18 menit** untuk film panjang).
+- [ ] **Durasi minimum terpenuhi:** Naskah minimal **2.600–3.200 kata** (dengan jeda padat & tempo normal `1.0x`, pastikan audio VO final **≥ 18 menit** untuk film panjang).
 - [ ] **Sapaan 100% `"bray"`** — nol kata `"bro"` di seluruh naskah!
 - [ ] **Opening (`01_hook`) singkat ≤ 55 kata (~15–20 detik)** & **Closing (`outro`) singkat ≤ 60 kata (~15–22 detik)**.
-- [ ] **Suara `id-id-podcaster-1`**, `--speed 1.07`, `--pause-ms 260`, filter penghapus napas aktif, nol `<short pause>` berlebihan.
+- [ ] **Suara `id-id-podcaster-1`**, `--speed 1.0`, `--pause-ms 260`, filter penghapus napas aktif, nol `<short pause>` berlebihan.
 - [ ] **100% bahasa lisan Indonesia natural** (nol kata buku kaku) dan bebas kata pemicu dolar kuning YouTube.
 - [ ] Ada **daftar pengenalan karakter utama** (siap jadi `character_label` + `character_role` di Fase 2) dan **daftar momen dialog/SFX asli film** (siap jadi klip `"keep_audio": true` di Fase 2).
 - [ ] **WAJIB BERHENTI DI FASE 1 (Narasi + VO)** untuk dicek dan disetujui Bang Vigor sebelum masuk ke Fase 2 (Editing Video)!

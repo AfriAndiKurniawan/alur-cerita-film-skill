@@ -299,7 +299,7 @@ def clean_and_encode_segment(
     pause_between_parts_ms: int = 140,
     tighten_silence: bool = True,
     remove_breaths: bool = True,
-    speed: float = 1.07,
+    speed: float = 1.0,
 ) -> None:
     cleaned_parts: list[Path] = []
     for idx, wp in enumerate(wav_parts):
@@ -523,8 +523,8 @@ def main() -> int:
     parser.add_argument(
         "--speed",
         type=float,
-        default=1.07,
-        help="Faktor kecepatan tempo VO (pitch tetap natural via atempo). Default: 1.07.",
+        default=1.0,
+        help="Faktor kecepatan tempo VO (1.0 = normal natural, pitch tetap terjaga via atempo). Default: 1.0.",
     )
     parser.add_argument(
         "--keep-breaths",

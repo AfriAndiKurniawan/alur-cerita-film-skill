@@ -22,7 +22,7 @@ Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB*
 - `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre.
 - `references/output-template.md` — Template baku naskah akhir, `vo_script.json`, dan skema `clips_plan.json` (termasuk field `character_label`, `character_role`, `keep_audio`, `audio_subtitle`, `ambient_sfx_db`, `blur`).
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (`storyboards/sheet_XX.jpg`).
-- `scripts/generate_vo.py` — Generator VO Google AI Studio (`gemini-3.8-flash-tts`, auto-fallback `gemini-3.8-flash-lite-tts`, suara `id-id-podcaster-1`) dengan **penghapus suara napas (`highpass + agate`)**, **pemadat jeda rapat (`>0.20s → 0.14s`, jeda segmen `260ms`)**, **tempo `--speed 1.07`**, dan `--resume`.
+- `scripts/generate_vo.py` — Generator VO Google AI Studio (`gemini-3.8-flash-tts`, auto-fallback `gemini-3.8-flash-lite-tts`, suara `id-id-podcaster-1`) dengan **penghapus suara napas (`highpass + agate`)**, **pemadat jeda rapat (`>0.20s → 0.14s`, jeda segmen `260ms`)**, **tempo `--speed 1.0`**, dan `--resume`.
 - `scripts/analyze_bgm_library.py` — Deteksi otomatis mood/tempo/vokal dari folder `BGM_YouTube_Audio_Library` tanpa perlu rename file, cache `bgm_catalog.json`.
 - `scripts/mix_vo_bgm.py` — Auto-mix VO + BGM (looping crossfade mulus, sidechain auto-ducking, `-14 LUFS`).
 - `scripts/render_recap_video.py` — Auto-editor & renderer 1080p 30fps v2 (`--shuffle-mode accent`, `--max-clip-sec 5.0`, lower-third nama karakter, mix audio dialog/SFX asli film + ducking otomatis, blur YouTube-safe, `--crop-bottom`, `--resume`, `--preset`, `clips_all.zip`, `thumbnails/`).
@@ -83,7 +83,7 @@ python3 "<SKILL_DIR>/scripts/generate_vo.py" \
   --out "<WORK_DIR>/output/vo" \
   --model gemini-3.8-flash-tts \
   --voice id-id-podcaster-1 \
-  --speed 1.07 \
+  --speed 1.0 \
   --pause-ms 260 \
   --delay 3.0 \
   --resume

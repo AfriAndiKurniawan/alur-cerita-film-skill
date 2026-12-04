@@ -18,9 +18,9 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
    - 5 ide judul menarik & aman.
    - 3 konsep thumbnail beserta file gambar frame asli beresolusi penuh dari film.
    - Deskripsi SEO YouTube + daftar chapter + hashtag + catatan Fair Use.
-5. **Auto-Potong Klip Pendek (`ffmpeg`) + Upload ke Google Drive**
-   - Memotong otomatis setiap klip adegan sesuai timestamp di naskah (`01_hook_01.mp4`, `02_babak1_01.mp4`, dst.) dengan opsi mute audio (`--mute`) & transformasi visual ringan (`--safe-edit`).
-   - Menghasilkan `clips_manifest.csv`, kandidat thumbnail, dan arsip `clips_all.zip` siap unduh 1-klik dari Google Drive.
+5. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`) + Upload ke Google Drive**
+   - Merender otomatis video jadi utuh **1080p Full HD (`1920×1080`, 30fps)** dengan klip cepat **3–4 detik** yang disinkronkan per segmen VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective horizontal flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark tipis **`VIGOR FILM`**, dan audio VO+BGM terpasang.
+   - Sekaligus menyertakan **aset terpisah** (`clips_all.zip`, `voice_over_full.mp3`, `voice_over_with_bgm.mp3`, `vo_segments/`, `thumbnails/`, `clips_manifest.csv`) di Google Drive agar mudah dipoles lagi di CapCut jika diperlukan.
 
 ## 📁 Struktur Skill
 
@@ -36,7 +36,8 @@ alur-cerita-film-skill/
     ├── extract_movie_pack.py       # Ekstrak metadata, dialog bertimestamp & storyboard visual
     ├── generate_vo.py              # Generator audio Voice-Over otomatis via Google AI Studio TTS
     ├── mix_vo_bgm.py               # Auto-mix VO + BGM YouTube Audio Library (loop + auto-ducking)
-    └── cut_clips.py                # Auto-cut klip per adegan, thumbnail, CSV manifest & ZIP
+    ├── render_recap_video.py       # Auto-editor & renderer video final 1080p 30fps (zoom/slowmo/flip/grade/watermark)
+    └── cut_clips.py                # Alternatif pemotong klip cepat tanpa render video penuh
 ```
 
 ## 🚀 Cara Penggunaan

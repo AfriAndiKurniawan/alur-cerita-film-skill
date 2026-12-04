@@ -1,0 +1,621 @@
+#!/usr/bin/env python3
+"""
+Auto-Editor & Renderer Video Alur Cerita Film — Vigor Film (1080p Full HD, 30fps).
+
+Fitur:
+- Memotong klip dinamis 3–4 detik per scene dan menyinkronkan durasi total tiap segmen
+  secara otomatis terhadap durasi aktual Voice-Over di vo_manifest.csv.
+- Variasi efek visual otomatis/per-klip:
+  - zoom_in  : Ken Burns smooth zoom-in (1.02x -> 1.12x)
+  - zoom_out : Ken Burns smooth zoom-out (1.12x -> 1.02x)
+  - slowmo   : Slow-motion halus 0.75x (cocok untuk aksi, klimaks, plot twist)
+  - speedup  : Speed-up ringan 1.15x (cocok untuk adegan transisi)
+  - steady   : Framing bersih dengan crop aman 1.05x
+  - auto     : Rotasi otomatis bervariasi agar tidak monoton
+- Selective horizontal flip (mirror) per klip ("flip": true) khusus adegan tanpa teks.
+- Color grading sinematik tipis + vignette halus + watermark "VIGOR FILM" di pojok layar.
+- Transisi hard cut cepat antar klip dalam segmen + fade halus (0.35s) saat pindah babak.
+- Menghasilkan video jadi utuh (VigorFilm_Final.mp4) sekaligus menyimpan klip terpisah
+  (clips/ + clips_all.zip), thumbnails/, dan clips_manifest.csv untuk fleksibilitas editing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from typing import Any
+
+
+AUTO_EFFECT_CYCLE = ("zoom_in", "steady", "zoom_out", "speedup", "zoom_in", "steady")
+FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+)
+
+
+def run_cmd(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=check,
+    )
+
+
+def parse_ts(ts_str: str) -> float:
+    ts_str = str(ts_str).strip().replace(",", ".")
+    parts = ts_str.split(":")
+    if len(parts) == 3:
+        h, m, s = parts
+        return int(h) * 3600 + int(m) * 60 + float(s)
+    if len(parts) == 2:
+        m, s = parts
+        return int(m) * 60 + float(s)
+    return float(ts_str)
+
+
+def format_ts(seconds: float) -> str:
+    sec = max(0, int(round(seconds)))
+    h = sec // 3600
+    m = (sec % 3600) // 60
+    s = sec % 60
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def sanitize_filename(name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_\-]+", "_", name.strip())
+    return cleaned.strip("_") or "clip"
+
+
+def get_duration(media_path: Path) -> float:
+    res = run_cmd(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(media_path),
+        ]
+    )
+    return float(res.stdout.strip() or 0.0)
+
+
+def find_font() -> str | None:
+    for p in FONT_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def escape_drawtext(text: str) -> str:
+    return text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+
+
+def extract_thumbnail(video_path: Path, timestamp: float, out_path: Path) -> bool:
+    res = run_cmd(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-ss",
+            f"{timestamp:.2f}",
+            "-i",
+            str(video_path),
+            "-frames:v",
+            "1",
+            "-q:v",
+            "2",
+            str(out_path),
+        ],
+        check=False,
+    )
+    return res.returncode == 0 and out_path.exists()
+
+
+def load_vo_segment_durations(manifest_csv: Path | None, pause_sec: float) -> dict[str, float]:
+    if manifest_csv is None or not manifest_csv.exists():
+        return {}
+    durations: dict[str, float] = {}
+    with manifest_csv.open("r", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for i, row in enumerate(rows):
+        seg_id = (row.get("id") or "").strip()
+        if not seg_id:
+            continue
+        dur = float(row.get("duration_sec") or 0.0)
+        # Tambahkan jeda antar segmen (kecuali segmen terakhir mendapat tail)
+        if i < len(rows) - 1:
+            dur += pause_sec
+        durations[seg_id] = round(dur, 3)
+    return durations
+
+
+def render_single_clip(
+    video_path: Path,
+    video_duration: float,
+    start_sec: float,
+    target_dur: float,
+    out_path: Path,
+    width: int,
+    height: int,
+    fps: int,
+    effect: str,
+    flip: bool,
+    color_grade: bool,
+    watermark: str,
+    font_path: str | None,
+    fade_in: float = 0.0,
+    fade_out: float = 0.0,
+) -> bool:
+    # Hitung berapa detik footage sumber yang dibutuhkan sesuai efek kecepatan
+    if effect == "slowmo":
+        speed_factor = 0.75  # 0.75x speed -> butuh 0.75 * target_dur sumber
+        src_needed = target_dur * speed_factor
+    elif effect == "speedup":
+        speed_factor = 1.15  # 1.15x speed -> butuh 1.15 * target_dur sumber
+        src_needed = target_dur * speed_factor
+    else:
+        speed_factor = 1.0
+        src_needed = target_dur
+
+    # Pastikan tidak melewati akhir film
+    if start_sec + src_needed > video_duration - 0.1:
+        start_sec = max(0.0, video_duration - src_needed - 0.1)
+    src_needed = max(0.4, min(src_needed, video_duration - start_sec))
+
+    n_frames = max(1, int(round(target_dur * fps)))
+
+    vf: list[str] = []
+    # 1. Normalisasi penuh 16:9 tanpa black bars + 30fps konsisten
+    vf.append(f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}")
+
+    if flip:
+        vf.append("hflip")
+
+    # 2. Terapkan efek gerak / kecepatan
+    if effect == "slowmo":
+        vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
+        vf.append(f"fps={fps}")
+        vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
+    elif effect == "speedup":
+        vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
+        vf.append(f"fps={fps}")
+        vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
+    elif effect == "zoom_in":
+        vf.append(f"fps={fps}")
+        step = 0.10 / max(1, n_frames)
+        vf.append(
+            f"zoompan=z='min(1.02+{step:.6f}*on,1.12)':d=1:"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}"
+        )
+    elif effect == "zoom_out":
+        vf.append(f"fps={fps}")
+        step = 0.10 / max(1, n_frames)
+        vf.append(
+            f"zoompan=z='max(1.12-{step:.6f}*on,1.02)':d=1:"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}"
+        )
+    else:  # steady
+        vf.append(f"fps={fps}")
+        vf.append(f"scale=iw*1.05:ih*1.05,crop={width}:{height}")
+
+    # 3. Color grading sinematik halus + vignette tipis
+    if color_grade:
+        vf.append("eq=contrast=1.05:saturation=1.08:brightness=-0.01")
+        vf.append("vignette=PI/6")
+
+    # 4. Watermark tipis (selalu SETELAH flip agar tulisan tidak terbalik)
+    if watermark and font_path:
+        wm_esc = escape_drawtext(watermark)
+        font_sz = max(18, int(round(height * 0.025)))
+        margin_x = int(round(width * 0.02))
+        margin_y = int(round(height * 0.03))
+        vf.append(
+            f"drawtext=fontfile={font_path}:text='{wm_esc}':"
+            f"fontcolor=white@0.42:fontsize={font_sz}:"
+            f"x=w-tw-{margin_x}:y={margin_y}:"
+            f"shadowcolor=black@0.45:shadowx=2:shadowy=2"
+        )
+
+    # 5. Trim persis ke target_dur + transisi fade antar babak bila diminta
+    vf.append(f"trim=duration={target_dur:.3f},setpts=PTS-STARTPTS")
+    if fade_in > 0.05:
+        vf.append(f"fade=t=in:st=0:d={fade_in:.2f}")
+    if fade_out > 0.05 and target_dur > fade_out + 0.1:
+        st_out = max(0.0, target_dur - fade_out)
+        vf.append(f"fade=t=out:st={st_out:.2f}:d={fade_out:.2f}")
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-ss",
+        f"{start_sec:.3f}",
+        "-t",
+        f"{src_needed + 0.35:.3f}",
+        "-i",
+        str(video_path),
+        "-vf",
+        ",".join(vf),
+        "-t",
+        f"{target_dur:.3f}",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        str(fps),
+        "-video_track_timescale",
+        "30000",
+        "-map_metadata",
+        "-1",
+        "-movflags",
+        "+faststart",
+        str(out_path),
+    ]
+    res = run_cmd(cmd, check=False)
+    if res.returncode != 0:
+        out_path.unlink(missing_ok=True)
+        print(f"[ERROR] Gagal render klip {out_path.name}: {res.stderr.strip()}", file=sys.stderr)
+        return False
+    return out_path.exists() and out_path.stat().st_size > 0
+
+
+def sync_clip_durations(
+    clips: list[dict[str, Any]],
+    seg_durations: dict[str, float],
+    audio_total_sec: float | None,
+) -> list[dict[str, Any]]:
+    """Menyesuaikan durasi tiap klip agar total durasi visual tiap segmen tepat sinkron dengan VO."""
+    prepared: list[dict[str, Any]] = []
+    for idx, item in enumerate(clips):
+        start_s = parse_ts(item["start"])
+        end_s = parse_ts(item["end"])
+        raw_dur = max(1.5, round(end_s - start_s, 3))
+        seg_id = (item.get("segment_id") or "").strip()
+        if not seg_id:
+            # Tebak segment_id dari awalan id klip, misal "01_hook_01" -> "01_hook"
+            m = re.match(r"^(\d+_[a-zA-Z0-9]+)_\d+$", str(item.get("id", "")))
+            seg_id = m.group(1) if m else str(item.get("segment") or "default")
+        prepared.append(
+            {
+                **item,
+                "_order": idx,
+                "_seg_id": seg_id,
+                "_start_sec": start_s,
+                "_target_dur": raw_dur,
+            }
+        )
+
+    # Kelompokkan klip per segmen sesuai urutan kemunculan
+    seg_order: list[str] = []
+    seg_map: dict[str, list[dict[str, Any]]] = {}
+    for c in prepared:
+        sid = c["_seg_id"]
+        if sid not in seg_map:
+            seg_order.append(sid)
+            seg_map[sid] = []
+        seg_map[sid].append(c)
+
+    # Jika ada vo_manifest.csv, skalakan durasi klip dalam tiap segmen agar cocok dengan VO segmen
+    matched_any_seg = False
+    for sid in seg_order:
+        if sid in seg_durations and seg_durations[sid] > 0.5:
+            matched_any_seg = True
+            target_seg_dur = seg_durations[sid]
+            group = seg_map[sid]
+            cur_sum = sum(c["_target_dur"] for c in group)
+            if cur_sum > 0:
+                ratio = target_seg_dur / cur_sum
+                for c in group:
+                    c["_target_dur"] = round(max(1.8, min(7.5, c["_target_dur"] * ratio)), 3)
+                # Koreksi selisih kecil di klip terakhir segmen agar presisi
+                diff = round(target_seg_dur - sum(c["_target_dur"] for c in group), 3)
+                if abs(diff) > 0.05:
+                    group[-1]["_target_dur"] = round(max(1.5, group[-1]["_target_dur"] + diff), 3)
+
+    # Fallback: jika vo_manifest.csv tidak cocok per segmen tapi ada audio final, skalakan global
+    if not matched_any_seg and audio_total_sec and audio_total_sec > 1.0 and prepared:
+        cur_total = sum(c["_target_dur"] for c in prepared)
+        if cur_total > 0:
+            ratio = audio_total_sec / cur_total
+            for c in prepared:
+                c["_target_dur"] = round(max(1.8, min(7.5, c["_target_dur"] * ratio)), 3)
+
+    # Tandai batas segmen untuk transisi fade antar babak
+    for s_idx, sid in enumerate(seg_order):
+        group = seg_map[sid]
+        group[0]["_fade_in"] = 0.35 if s_idx > 0 else 0.45
+        group[-1]["_fade_out"] = 0.35 if s_idx < len(seg_order) - 1 else 0.8
+
+    return prepared
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Auto-edit & render video final Vigor Film (1080p 30fps, zoom/slowmo/speedup/flip/grade/watermark + sinkron VO & BGM)."
+    )
+    parser.add_argument("--video", required=True, help="Path file video film sumber.")
+    parser.add_argument("--plan", required=True, help="Path file clips_plan.json.")
+    parser.add_argument("--out", required=True, help="Folder output untuk menyimpan video final, klip, dan thumbnail.")
+    parser.add_argument("--audio", default=None, help="Path audio final (voice_over_with_bgm.mp3 atau voice_over_full.mp3).")
+    parser.add_argument("--vo-manifest", default=None, help="Path vo_manifest.csv untuk sinkronisasi otomatis per segmen.")
+    parser.add_argument("--pause-ms", type=int, default=600, help="Jeda antar segmen VO dalam ms (harus sama dengan generate_vo.py). Default: 600.")
+    parser.add_argument("--width", type=int, default=1920, help="Lebar output (px). Default: 1920.")
+    parser.add_argument("--height", type=int, default=1080, help="Tinggi output (px). Default: 1080.")
+    parser.add_argument("--fps", type=int, default=30, help="Framerate output. Default: 30.")
+    parser.add_argument("--watermark", default="VIGOR FILM", help='Teks watermark tipis di pojok kanan atas ("" untuk nonaktif). Default: "VIGOR FILM".')
+    parser.add_argument("--no-grade", action="store_true", help="Nonaktifkan color grading sinematik & vignette.")
+    parser.add_argument("--final-name", default="VigorFilm_Final.mp4", help="Nama file video final. Default: VigorFilm_Final.mp4.")
+    parser.add_argument("--workers", type=int, default=2, help="Jumlah worker paralel FFmpeg (default: 2 agar stabil di 1080p).")
+    args = parser.parse_args()
+
+    for tool in ("ffmpeg", "ffprobe"):
+        if shutil.which(tool) is None:
+            print(f"[ERROR] '{tool}' tidak ditemukan di PATH.", file=sys.stderr)
+            return 1
+
+    video_path = Path(args.video).expanduser().resolve()
+    plan_path = Path(args.plan).expanduser().resolve()
+    out_dir = Path(args.out).expanduser().resolve()
+    audio_path = Path(args.audio).expanduser().resolve() if args.audio else None
+    manifest_in = Path(args.vo_manifest).expanduser().resolve() if args.vo_manifest else None
+
+    if not video_path.exists():
+        print(f"[ERROR] Video tidak ditemukan: {video_path}", file=sys.stderr)
+        return 1
+    if not plan_path.exists():
+        print(f"[ERROR] clips_plan.json tidak ditemukan: {plan_path}", file=sys.stderr)
+        return 1
+    if audio_path and not audio_path.exists():
+        print(f"[ERROR] Audio tidak ditemukan: {audio_path}", file=sys.stderr)
+        return 1
+
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    video_duration = get_duration(video_path)
+    audio_duration = get_duration(audio_path) if audio_path else None
+    seg_durations = load_vo_segment_durations(manifest_in, pause_sec=args.pause_ms / 1000.0)
+    font_path = find_font()
+
+    clips_dir = out_dir / "clips"
+    thumbs_dir = out_dir / "thumbnails"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    thumbs_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Ekstrak kandidat thumbnail beresolusi penuh
+    thumbs_created: list[str] = []
+    for idx, tf in enumerate(plan.get("thumbnail_frames", []), start=1):
+        ts = min(max(0.0, parse_ts(tf.get("timestamp", "00:00:00"))), max(0.0, video_duration - 0.5))
+        fname = tf.get("filename") or f"thumb_{idx:02d}.jpg"
+        out_thumb = thumbs_dir / Path(fname).name
+        if extract_thumbnail(video_path, ts, out_thumb):
+            thumbs_created.append(out_thumb.name)
+
+    # 2. Siapkan & sinkronkan rencana durasi tiap klip terhadap VO
+    raw_clips = plan.get("clips") or []
+    synced_clips = sync_clip_durations(raw_clips, seg_durations, audio_duration)
+
+    # 3. Render setiap klip dengan efek (paralel 2 worker agar cepat & aman memori)
+    tasks: list[dict[str, Any]] = []
+    for idx, c in enumerate(synced_clips):
+        clip_id = sanitize_filename(str(c.get("id") or f"clip_{idx + 1:03d}"))
+        eff = str(c.get("effect") or "auto").strip().lower()
+        if eff == "auto" or eff not in ("zoom_in", "zoom_out", "slowmo", "speedup", "steady"):
+            eff = AUTO_EFFECT_CYCLE[idx % len(AUTO_EFFECT_CYCLE)]
+        flip = bool(c.get("flip", False))
+        out_clip = clips_dir / f"{clip_id}.mp4"
+        tasks.append(
+            {
+                "order": idx + 1,
+                "clip_id": clip_id,
+                "segment_id": c["_seg_id"],
+                "segment": c.get("segment", c["_seg_id"]),
+                "start_sec": c["_start_sec"],
+                "target_dur": c["_target_dur"],
+                "effect": eff,
+                "flip": flip,
+                "fade_in": c.get("_fade_in", 0.0),
+                "fade_out": c.get("_fade_out", 0.0),
+                "description": c.get("description", ""),
+                "vo_cue": c.get("vo_cue", ""),
+                "out_path": out_clip,
+            }
+        )
+
+    results_by_order: dict[int, tuple[dict[str, Any], bool]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        fut_map = {
+            pool.submit(
+                render_single_clip,
+                video_path,
+                video_duration,
+                t["start_sec"],
+                t["target_dur"],
+                t["out_path"],
+                args.width,
+                args.height,
+                args.fps,
+                t["effect"],
+                t["flip"],
+                not args.no_grade,
+                args.watermark,
+                font_path,
+                t["fade_in"],
+                t["fade_out"],
+            ): t
+            for t in tasks
+        }
+        for fut in concurrent.futures.as_completed(fut_map):
+            t = fut_map[fut]
+            ok = fut.result()
+            results_by_order[t["order"]] = (t, ok)
+
+    created_clips: list[Path] = []
+    manifest_rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
+
+    for order in sorted(results_by_order.keys()):
+        t, ok = results_by_order[order]
+        if ok:
+            created_clips.append(t["out_path"])
+            actual_dur = round(get_duration(t["out_path"]), 2)
+            manifest_rows.append(
+                {
+                    "order": order,
+                    "id": t["clip_id"],
+                    "segment_id": t["segment_id"],
+                    "segment": t["segment"],
+                    "filename": t["out_path"].name,
+                    "start": format_ts(t["start_sec"]),
+                    "duration_sec": actual_dur,
+                    "effect": t["effect"],
+                    "flip": t["flip"],
+                    "description": t["description"],
+                    "vo_cue": t["vo_cue"],
+                }
+            )
+        else:
+            skipped.append(t["clip_id"])
+
+    # 4. Simpan clips_manifest.csv
+    manifest_path = out_dir / "clips_manifest.csv"
+    with manifest_path.open("w", encoding="utf-8", newline="") as f:
+        fieldnames = [
+            "order",
+            "id",
+            "segment_id",
+            "segment",
+            "filename",
+            "start",
+            "duration_sec",
+            "effect",
+            "flip",
+            "description",
+            "vo_cue",
+        ]
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(manifest_rows)
+
+    # 5. Buat arsip clips_all.zip (agar mudah diunduh 1 klik untuk poles di CapCut)
+    zip_name = None
+    if created_clips:
+        zip_path = out_dir / "clips_all.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
+            for cp in created_clips:
+                zf.write(cp, arcname=f"clips/{cp.name}")
+            zf.write(manifest_path, arcname="clips_manifest.csv")
+        zip_name = zip_path.name
+
+    # 6. Gabung semua klip + mux audio final -> VigorFilm_Final.mp4
+    final_video_name = None
+    final_duration_hms = "00:00:00"
+    if created_clips:
+        concat_txt = out_dir / "_concat_final.txt"
+        with concat_txt.open("w", encoding="utf-8") as f:
+            for cp in created_clips:
+                safe_p = str(cp).replace("'", "'\\''")
+                f.write(f"file '{safe_p}'\n")
+
+        tmp_video_only = out_dir / "_tmp_video_concat.mp4"
+        run_cmd(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_txt),
+                "-c",
+                "copy",
+                str(tmp_video_only),
+            ]
+        )
+        concat_txt.unlink(missing_ok=True)
+
+        final_path = out_dir / args.final_name
+        if audio_path:
+            # Gabungkan video visual + audio final (voice_over_with_bgm.mp3)
+            run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(tmp_video_only),
+                    "-i",
+                    str(audio_path),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-shortest",
+                    "-movflags",
+                    "+faststart",
+                    "-map_metadata",
+                    "-1",
+                    str(final_path),
+                ]
+            )
+            tmp_video_only.unlink(missing_ok=True)
+        else:
+            shutil.move(str(tmp_video_only), str(final_path))
+
+        if final_path.exists():
+            final_video_name = final_path.name
+            final_duration_hms = format_ts(get_duration(final_path))
+
+    summary = {
+        "final_video": final_video_name,
+        "final_duration_hms": final_duration_hms,
+        "resolution": f"{args.width}x{args.height}@{args.fps}fps",
+        "watermark": args.watermark or None,
+        "color_grade": not args.no_grade,
+        "clips_rendered": len(created_clips),
+        "clips_skipped": skipped,
+        "thumbnails_created": thumbs_created,
+        "manifest_csv": manifest_path.name,
+        "zip_archive": zip_name,
+        "audio_used": audio_path.name if audio_path else None,
+    }
+    (out_dir / "render_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

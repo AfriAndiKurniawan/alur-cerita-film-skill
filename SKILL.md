@@ -1,26 +1,27 @@
 ---
 name: alur-cerita-film
-description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket konten YouTube Alur Cerita Film lengkap: naskah narasi siap voice-over (4 pilihan gaya sesuai genre), audio Voice-Over otomatis lewat Google AI Studio (Gemini 3.8 Flash TTS), daftar timestamp adegan, ide judul/thumbnail/SEO, serta auto-potong klip video pendek dengan FFmpeg dan upload hasilnya kembali ke Google Drive. Gunakan saat user ingin mereview film, merangkum alur cerita film, membuat skrip atau voice-over YouTube alur cerita, atau memberikan link/file film di Google Drive untuk diceritakan ulang."
+description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket produksi YouTube Alur Cerita Film Vigor Film lengkap: naskah narasi bahasa lisan Bang Vigor, audio Voice-Over otomatis Google AI Studio (id-id-podcaster-1) + auto-mix BGM, ide judul/thumbnail/SEO, auto-edit & render video utuh 1080p 30fps (klip 3-4 detik, zoom, slowmo, speedup, flip selektif, color grade, watermark VIGOR FILM, transisi babak), sekaligus paket klip terpisah untuk CapCut, lalu upload semua hasilnya ke Google Drive."
 ---
 
-# Alur Cerita Film (YouTube Movie Recap Pipeline)
+# Alur Cerita Film — Vigor Film (End-to-End YouTube Movie Recap Pipeline)
 
-Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang (termasuk film 2+ jam di Google Drive atau lokal) menjadi paket produksi konten **YouTube Alur Cerita Film** siap pakai:
+Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang (termasuk film 2+ jam di Google Drive atau lokal) menjadi paket produksi konten **YouTube Vigor Film** siap upload:
 
-1. **Naskah Narasi Siap Voice-Over (VO)** bergaya **Bang Vigor — Vigor Film** lengkap dari Cold Open Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup (`references/channel-persona.md`), menggunakan 100% bahasa lisan Indonesia natural dan **timestamp klip** di setiap segmen.
+1. **Naskah Narasi Siap Voice-Over (VO)** bergaya **Bang Vigor — Vigor Film** lengkap dari Cold Open Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup (`references/channel-persona.md`), menggunakan 100% bahasa lisan Indonesia natural dan **timestamp klip 3–4 detik** di setiap segmen.
 2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS, suara default `id-id-podcaster-1`)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`), plus **auto-mix musik latar (BGM)** dari folder Google Drive `BGM_YouTube_Audio_Library` dengan *auto-ducking* (`voice_over_with_bgm.mp3`).
 3. **Paket Packaging YouTube**: 5 ide judul menarik, 3 konsep thumbnail (+ gambar frame asli dari film), dan deskripsi SEO.
-4. **Auto-Potong Klip Pendek (`ffmpeg`)** terurut per segmen naskah, siap drag-and-drop ke CapCut / Premiere Pro, dan di-upload kembali ke Google Drive.
+4. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`)** — klip cepat 3–4 detik sinkron otomatis dengan durasi VO per segmen, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective mirror/flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark tipis `"VIGOR FILM"`, **sekaligus tetap menyertakan klip terpisah (`clips_all.zip`) & audio VO mentah** untuk kemudahan poles di CapCut, lalu di-upload ke Google Drive.
 
 ## Resource Bundled
 
 - `references/channel-persona.md` — **WAJIB DIBACA**: Ciri khas pembawaan **Vigor Film (Bang Vigor)** (suara asli Indonesia `id-id-podcaster-1`, 100% bahasa lisan anti-lebay, formula 3-in-1 teman nongkrong + roasting ringan + pengamat film tajam, Cold Open Hook, sapaan bro/bray, julukan tokoh, celetukan 1 kalimat, dan mode tenang-serius saat klimaks).
 - `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis).
-- `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json`.
+- `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json` (termasuk field `segment_id`, `effect`, `flip`).
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (contact sheet) dari video panjang.
 - `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `id-id-podcaster-1`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
 - `scripts/mix_vo_bgm.py` — Auto-mix Voice-Over + musik latar BGM (YouTube Audio Library) dengan looping crossfade mulus, sidechain auto-ducking, dan normalisasi `-14 LUFS` standar YouTube.
-- `scripts/cut_clips.py` — Auto-cut klip pendek per adegan dari `clips_plan.json` dengan opsi mute audio & mode transformasi ringan.
+- `scripts/render_recap_video.py` — Auto-editor & renderer video final 1080p 30fps (`VigorFilm_Final.mp4`) + ekstrak klip terpisah (`clips_all.zip`), `thumbnails/`, dan `clips_manifest.csv`.
+- `scripts/cut_clips.py` — Alternatif pemotong klip cepat tanpa efek/render penuh (jika user hanya ingin potongan mentah cepat).
 
 ---
 
@@ -128,11 +129,12 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
        - Petunjuk intonasi singkat (`[JEDA]`, `[TEGANG]`, `[NADA SANTAI]`).
        - Daftar **Timestamp Klip** spesifik (`[HH:MM:SS - HH:MM:SS]`).
    - **Aturan Emas Pemotongan Klip (Anti-Monoton & Ramah Fair Use):**
-     - Jaga durasi tiap potongan klip pendek (**4–6 detik**, maksimal 8 detik) — pecah adegan panjang menjadi beberapa klip pendek yang dinamis agar visual terus bergerak mengikuti narasi VO.
+     - Jaga durasi tiap potongan klip cepat dan dinamis (**3–4 detik per scene**, maksimal 5 detik) — pecah adegan panjang menjadi beberapa klip 3–4 detik yang saling menyambung agar visual terus bergerak mengikuti narasi Bang Vigor.
+     - Pastikan setiap klip di `clips_plan.json` memiliki `segment_id` yang cocok dengan `id` di `vo_script.json` (misal `"01_hook"`, `"02_babak1"`), serta variasi `effect` (`"zoom_in"`, `"zoom_out"`, `"slowmo"` khusus aksi/klimaks/twist, `"speedup"` untuk transisi, `"steady"`, atau `"auto"`) dan `"flip": true` hanya pada adegan yang **tidak menampilkan teks/tulisan penting di layar**.
      - Pastikan setiap timestamp berada dalam rentang durasi asli film (`metadata.json`) dan benar-benar cocok dengan isi kalimat narasinya.
 
 2. **`clips_plan.json`** (skema lengkap ada di `references/output-template.md`):
-   - Berisi daftar terurut semua klip yang dirujuk dalam naskah, plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
+   - Berisi daftar terurut semua klip 3–4 detik (`segment_id`, `start`, `end`, `effect`, `flip`, `description`, `vo_cue`), plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
 
 3. **`vo_script.json`** (skema lengkap ada di `references/output-template.md`):
    - Berisi teks narasi bersih 100% bahasa lisan Indonesia siap baca per segmen (tanpa tag `[JEDA]` non-resmi; batasi `<short pause>` maksimal 1–2× per segmen, dan gunakan 1 `style` dasar yang konsisten & anti-teatrikal sesuai `references/channel-persona.md`).
@@ -173,33 +175,35 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
 
 ---
 
-### Tahap 6 — Auto-Potong Klip (FFmpeg) & Upload ke Google Drive
+### Tahap 6 — Auto-Edit & Render Video 1080p (`VigorFilm_Final.mp4`) + Upload ke Google Drive
 
-1. Jalankan `scripts/cut_clips.py`:
+1. **Render Video Utuh 1080p 30fps + Ekstrak Klip Terpisah (`scripts/render_recap_video.py`):**
+   Pilih audio final: pakai `voice_over_with_bgm.mp3` jika tersedia, atau fallback ke `voice_over_full.mp3`.
    ```bash
-   python3 "<SKILL_DIR>/scripts/cut_clips.py" \
+   python3 "<SKILL_DIR>/scripts/render_recap_video.py" \
      --video "<WORK_DIR>/movie.mp4" \
      --plan "<WORK_DIR>/output/clips_plan.json" \
-     --out "<WORK_DIR>/output/clips" \
-     --mute \
-     --safe-edit
+     --audio "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
+     --vo-manifest "<WORK_DIR>/output/vo/vo_manifest.csv" \
+     --out "<WORK_DIR>/output/render" \
+     --width 1920 --height 1080 --fps 30 \
+     --watermark "VIGOR FILM"
    ```
-   - `--mute` menghapus audio asli film (standar konten alur cerita yang memakai VO + BGM sendiri). Hapus flag ini hanya jika user ingin mempertahankan suara asli.
-   - `--safe-edit` menerapkan zoom/crop halus `1.04x`, warna sedikit disesuaikan, dan membersihkan metadata asli agar visual lebih transformatif. *(Selalu ingatkan user bahwa editing teknis tidak menjamin 100% bebas klaim Content ID; narasi transformatif & durasi klip pendek tetap kunci utama.)*
-   - Script otomatis mengekstrak juga 3 gambar **kandidat thumbnail PNG/JPG** dari `thumbnail_frames` ke folder `thumbnails/` dan membuat `clips_manifest.csv` sebagai panduan editor di CapCut/Premiere.
-   - Arsip `clips_all.zip` (tanpa kompresi ulang video) otomatis dibuat agar user bisa mengunduh semua klip sekaligus dari Google Drive dengan 1 klik.
+   - Otomatis merender **1 video jadi utuh 1080p Full HD (`VigorFilm_Final.mp4`)** lengkap dengan klip 3–4 detik yang disinkronkan per segmen VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, color grading sinematik + vignette, transisi fade antar babak, watermark tipis `"VIGOR FILM"`, dan audio VO+BGM terpasang.
+   - Sekaligus menghasilkan **`clips_all.zip`** (seluruh klip terpisah hasil edit untuk poles cepat di CapCut), **`clips_manifest.csv`**, dan 3 gambar kandidat **`thumbnails/thumb_01..03.jpg`**.
+   - *(Jika user secara eksplisit hanya minta potongan klip mentah tanpa render video utuh, gunakan `scripts/cut_clips.py`.)*
 
-2. **Upload Hasil ke Google Drive:**
+2. **Upload Seluruh Paket ke Google Drive (Video Jadi + Aset Terpisah):**
    - Buat folder hasil baru di Google Drive (di dalam folder yang sama dengan film asal jika memungkinkan, atau di root Drive user jika tidak ada parent):
      ```bash
-     gdrive mutate mkdir "Alur_Cerita_<Judul_Film>" --parent <PARENT_FOLDER_ID>
+     gdrive mutate mkdir "VigorFilm_<Judul_Film>" --parent <PARENT_FOLDER_ID>
      ```
-   - Upload paket hasil:
+   - Upload paket lengkap (default sesuai preferensi user: **video jadi + aset terpisah untuk CapCut**):
+     - **`VigorFilm_Final.mp4`** (video jadi utuh 1080p Full HD siap review/upload!)
      - `naskah_alur_cerita.md`
-     - `voice_over_full.mp3` (VO bersih), `voice_over_with_bgm.mp3` (VO + musik latar BGM jika tersedia), `vo_manifest.csv`, dan folder `vo_segments/`
-     - `clips_plan.json` & `clips_manifest.csv`
+     - `voice_over_with_bgm.mp3` (jika ada), `voice_over_full.mp3` (VO bersih), `vo_manifest.csv`, dan folder `vo_segments/`
+     - `clips_all.zip`, `clips_plan.json`, & `clips_manifest.csv`
      - Gambar kandidat thumbnail (`thumb_01.jpg`, `thumb_02.jpg`, `thumb_03.jpg`)
-     - Arsip `clips_all.zip` (dan/atau subfolder `clips/` jika jumlah klip sedikit ≤ 25 file, atau sesuai permintaan user)
    - Ambil tautan folder Google Drive hasil (`gdrive readonly url <OUTPUT_FOLDER_ID>`) dan laporkan ke user (serta bookmark sebagai URL artifact `UserFacing: true`).
 
 ---

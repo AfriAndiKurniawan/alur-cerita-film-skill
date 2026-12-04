@@ -101,7 +101,10 @@ Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`
 
 ## 2. Skema `clips_plan.json`
 
-File ini dibaca langsung oleh `scripts/cut_clips.py`:
+File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_clips.py`):
+- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen otomatis sinkron dengan durasi aktual audio VO di `vo_manifest.csv`.
+- `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` (aksi/klimaks/twist) | `"speedup"` (transisi) | `"steady"` | `"auto"`.
+- `flip`: `true` (horizontal mirror selektif — **hanya** untuk adegan tanpa teks penting di layar) atau `false`.
 
 ```json
 {
@@ -127,19 +130,36 @@ File ini dibaca langsung oleh `scripts/cut_clips.py`:
   "clips": [
     {
       "id": "01_hook_01",
+      "segment_id": "01_hook",
       "segment": "SEG-01 Hook",
       "start": "00:45:10",
-      "end": "00:45:15",
+      "end": "00:45:13.5",
+      "effect": "zoom_in",
+      "flip": false,
       "description": "Tokoh utama membuka pintu ruangan rahasia",
-      "vo_cue": "Bayangkan kamu terbangun di..."
+      "vo_cue": "Bayangin ya bro, lo tiba-tiba bangun..."
+    },
+    {
+      "id": "01_hook_02",
+      "segment_id": "01_hook",
+      "segment": "SEG-01 Hook",
+      "start": "00:45:18",
+      "end": "00:45:21.5",
+      "effect": "slowmo",
+      "flip": true,
+      "description": "Lampu ruangan berkedip dramatis (tanpa teks)",
+      "vo_cue": "dan di depan lo ada tombol merah..."
     },
     {
       "id": "02_babak1_01",
+      "segment_id": "02_babak1",
       "segment": "SEG-02 Babak 1",
       "start": "00:03:05",
-      "end": "00:03:11",
+      "end": "00:03:09",
+      "effect": "speedup",
+      "flip": false,
       "description": "Kehidupan normal tokoh utama sebelum kejadian",
-      "vo_cue": "Semua bermula tiga hari sebelumnya..."
+      "vo_cue": "Semuanya mulai tiga hari sebelumnya..."
     }
   ]
 }

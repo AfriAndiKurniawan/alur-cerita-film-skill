@@ -157,7 +157,7 @@ def call_gemini_tts(
     voice: str,
     text: str,
     style: str,
-    max_retries: int = 4,
+    max_retries: int = 6,
 ) -> tuple[bytes, str]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     part: dict[str, Any] = {"text": text}
@@ -185,7 +185,7 @@ def call_gemini_tts(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=150) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
             cands = body.get("candidates") or []
             if not cands:
@@ -199,10 +199,16 @@ def call_gemini_tts(
                     return raw_audio, mime
             raise RuntimeError(f"Tidak ditemukan inlineData audio pada respon: {str(body)[:300]}")
         except urllib.error.HTTPError as e:
-            err_body = e.read().decode("utf-8", errors="replace")[:400]
+            err_body = e.read().decode("utf-8", errors="replace")[:800]
             last_err = f"HTTP {e.code}: {err_body}"
             if e.code in (429, 500, 502, 503, 504) and attempt < max_retries:
-                wait_s = min(60, 4 * (2 ** (attempt - 1)))
+                m_delay = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', err_body)
+                if m_delay:
+                    wait_s = max(15, min(70, int(float(m_delay.group(1))) + 3))
+                elif e.code == 429:
+                    wait_s = min(65, 22 * attempt)
+                else:
+                    wait_s = min(60, 6 * (2 ** (attempt - 1)))
                 print(
                     f"[INFO] Rate limit/server sibuk ({e.code}), coba lagi dalam {wait_s}s "
                     f"(percobaan {attempt}/{max_retries})...",
@@ -215,7 +221,7 @@ def call_gemini_tts(
         except Exception as e:
             last_err = str(e)
             if attempt < max_retries:
-                wait_s = 3 * attempt
+                wait_s = 5 * attempt
                 time.sleep(wait_s)
                 continue
             raise RuntimeError(last_err) from e
@@ -546,7 +552,7 @@ def main() -> int:
         if args.resume and out_mp3.exists() and out_mp3.stat().st_size > 1000:
             print(f"[SKIP] {out_mp3.name} sudah ada (--resume).", file=sys.stderr, flush=True)
         else:
-            chunks = split_text_chunks(text, max_chars=1400)
+            chunks = split_text_chunks(text, max_chars=2800)
             wav_parts: list[Path] = []
             for c_idx, chunk in enumerate(chunks, start=1):
                 print(

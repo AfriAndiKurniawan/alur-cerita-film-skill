@@ -1,204 +1,250 @@
-# Template Output Paket Konten YouTube Alur Cerita Film
+# Template Output & Skema JSON — Vigor Film v3.0 (Cinema Storytelling Edition)
 
-Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`.
+Gunakan struktur ini untuk menyusun `naskah_alur_cerita.md`, `vo_script.json`, `bgm_map.json`, dan `clips_plan.json` versi **v3.0**.
 
 ---
 
 ## 1. Struktur `naskah_alur_cerita.md`
 
 ```markdown
-# Paket Konten YouTube: [Judul Film] ([Tahun jika diketahui])
+# Paket Konten YouTube: [Judul Film] ([Tahun])
 
 ## 1. Info Film & Strategi Konten
-- **Judul Film:** ...
+- **Judul Film:** [Judul] ([Tahun])
 - **Durasi Film Asli:** `HH:MM:SS`
-- **Target Durasi Video Recap:** **Minimal 18 menit** (ideal 18–24 menit | estimasi total **2.500–3.200 kata VO** dalam 12–16 segmen)
-- **Genre:** ...
-- **Gaya Narasi (Tone):** [Santai, Seru & Dramatis / Misterius & Menegangkan / Komedi & Roasting Ringan / Serius, Rapi & Analitis]
-- **Kesan / Review Singkat:** 2–3 kalimat penilaian jujur tentang kekuatan & daya tarik utama film ini.
+- **Target Durasi Video Recap:** **≥ 18 menit** (ideal 19–22 menit | ~2.600–3.200 kata VO + Cold Open + Title Card + 8–14 Audio-Pivot)
+- **Genre & Gaya:** Semi-Formal Cinema Storytelling (Vigor Film v3.0)
+- **Peta Multi-BGM (5 Mood):**
+  - `intro_upbeat`: ...
+  - `drama_piano`: ...
+  - `dark_suspense`: ...
+  - `action_epic`: ...
+  - `emotional_outro`: ...
 
 ---
 
 ## 2. Packaging YouTube (Judul, Thumbnail, SEO)
-
-### A. 5 Ide Judul Menarik
-1. ...
-2. ...
-3. ...
-4. ...
-5. ...
-
-### B. 3 Konsep Thumbnail
-1. **Konsep 1 (Paling Direkomendasikan):**
-   - **Frame Sumber:** `[HH:MM:SS]` (`thumbnails/thumb_01.jpg`)
-   - **Teks Thumbnail (2–4 kata):** "..."
-   - **Arahan Visual:** (misal: zoom wajah tokoh + warna kontras merah/kuning + panah/lingkaran tipis pada objek kunci)
-2. **Konsep 2:** ...
-3. **Konsep 3:** ...
-
-### C. Deskripsi SEO & Tag YouTube
-> [Paragraf pembuka 2–3 kalimat menarik tanpa spoiler ending]
->
-> **Timestamp Video (sesuaikan setelah render final):**
-> - 00:00 Hook
-> - 00:30 Awal Cerita
-> - ...
->
-> **Disclaimer:** Video ini merupakan rangkuman dan ulasan alur cerita film untuk tujuan hiburan dan edukasi sinema (Fair Use). Kami menyarankan untuk menonton film aslinya melalui platform resmi.
->
-> **Hashtag:** #AlurCeritaFilm #ReviewFilm #RangkumanFilm #[Genre] #[JudulFilm]
+- **5 Ide Judul CTR Tinggi**
+- **3 Konsep Thumbnail (`thumbnails/thumb_01..03.jpg`)**
+- **Deskripsi SEO, Chapters Timestamp & Disclaimer Fair Use**
 
 ---
 
-## 3. Peta Karakter Utama (Referensi VO)
-- **[Nama Tokoh 1]:** peran singkat & ciri visual
-- **[Nama Tokoh 2]:** peran singkat & ciri visual
+## 3. Peta Karakter Utama & Daftar Audio-Pivot Bridge
+- **Karakter Utama:** Nama, peran, dan timestamp kemunculan pertama
+- **8–14 Titik Audio-Pivot Bridge (Suara Asli Film):** Timestamp film, durasi (`2.5–8.0s`), kutipan dialog + terjemahan Indonesia bersih (untuk subtitle gaya Netflix), dan transisi mood BGM sebelum → sesudah.
 
 ---
 
-## 4. Naskah Narasi Siap Voice-Over (VO) + Timestamp Klip
+## 4. Naskah 5 Babak Siap Voice-Over (VO)
 
-### [SEG-01] HOOK PEMBUKA (~25 detik | ~60 kata)
-- **Intonasi:** `[NADA PENASARAN / TEGANG]`
-- **Klip Video:**
-  - `01_hook_01.mp4` → `[00:45:10 - 00:45:15]` (deskripsi visual singkat)
-  - `01_hook_02.mp4` → `[00:45:18 - 00:45:23]` (deskripsi visual singkat)
-  - `01_hook_03.mp4` → `[00:02:12 - 00:02:17]` (transisi balik ke awal film)
-- **Naskah VO:**
-  > [Tulis narasi siap baca di sini...]
+### [00] SILENT-VO COLD OPEN (`00:00 – 00:09.5` | TANPA VO & TANPA BGM)
+- 3–5 shot cepat (`1.5–2.2s`) momen paling mencekam + 100% audio/SFX asli film → `2.5s` layar hitam suspens.
 
-### [SEG-02] BABAK 1 — PENGENALAN & PEMICU KONFLIK (~2 menit | ~300 kata)
-- **Intonasi:** `[NADA SANTAI -> MENINGKAT]`
-- **Klip Video:**
-  - `02_babak1_01.mp4` → `[00:03:05 - 00:03:11]` (...)
-  - `02_babak1_02.mp4` → `[00:05:40 - 00:05:46]` (...)
-  - ...
-- **Naskah VO:**
-  > [Tulis narasi siap baca di sini...]
+### [SEG-01] CHANNEL INTRO BUMPER (`01_intro` | 15–24 detik | 40–65 kata | BGM: `intro_upbeat`)
+> Kembali lagi di Vigor Film, bray... Langsung saja kita masuk ke filmnya.
 
-### [SEG-03] BABAK 2 — ESKALASI & KONFLIK UTAMA
-*(Pecah Babak 2 menjadi 3–5 segmen kecil agar nyaman dibaca VO dan mudah diedit!)*
+### [TITLE CARD] `JUDUL FILM TAHUN` (`4.0 detik` | Layar hitam bersih)
 
-### [SEG-0X] BABAK 3 — KLIMAKS, PLOT TWIST & ENDING
-*(Pastikan resolusi & nasib tokoh utama dijelaskan tuntas.)*
+### [SEG-02 .. SEG-14] ALUR CERITA KRONOLOGIS + AUDIO-PIVOT BRIDGES
+*(Sertakan label `BGM Mood` dan tanda `[AUDIO-PIVOT: Xs — dialog/SFX asli film]` di setiap pergantian suasana!)*
 
-### [SEG-FINAL] PENUTUP, MINI-REVIEW & CTA (~30 detik | ~70 kata)
-- **Intonasi:** `[NADA HANGAT & INTERAKTIF]`
-- **Klip Video:**
-  - `99_outro_01.mp4` → `[01:52:10 - 01:52:16]` (adegan penutup ikonik)
-- **Naskah VO:**
-  > [Mini-review + pertanyaan pancing komentar + ajakan like/subscribe]
-
----
-
-## 5. Catatan Editing & Kepatuhan Hak Cipta
-- Gunakan klip hasil potong (`clips_all.zip`) yang sudah di-mute dan diurutkan sesuai nomor segmen.
-- Tambahkan BGM bebas hak cipta (YouTube Audio Library / Epidemic Sound) yang berubah suasana sesuai babak.
-- Catatan: Editing teknis (`--safe-edit`) tidak menjamin 100% bebas klaim Content ID; jaga durasi tiap klip pendek (4–6 detik) dan pastikan narasi VO terus mendominasi.
+### [SEG-FINAL] REFLEKSI PESAN MORAL & OUTRO (`outro` | `5.0s` layar hitam → 35–55 detik | BGM: `emotional_outro`)
+- Visual: **Ending Flashback Montage** (momen-momen hangat/emosional dari sepanjang film).
+- Naskah dibuka dengan: *"Di sanalah film pun selesai. Pesannya apa bray?"* → refleksi menyentuh → pamit singkat & ramah.
 ```
 
 ---
 
-## 2. Skema `clips_plan.json` (v2.0)
+## 2. Skema `vo_script.json` (v3.0 — Timeline & Multi-BGM Aware)
 
-File ini dibaca langsung oleh `scripts/render_recap_video.py`:
-- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen sinkron presisi dengan durasi aktual VO (`slot_duration_sec` di `vo_manifest.csv`), dengan **batas tegas maksimal 5.0 detik/klip** dan **urutan kronologis mengikuti kalimat narasi** (`--shuffle-mode accent` default).
-- `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` | `"speedup"` | `"steady"` | `"auto"`.
-- `flip`: `true` (hanya untuk adegan tanpa teks penting) atau `false`.
-- `character_label` & `character_role` *(WAJIB saat pengenalan tokoh utama/penting)*: Menampilkan lower-third nama & peran karakter di pojok kiri bawah layar.
-- `keep_audio` *(Sisipan Dialog/SFX Asli Film — Anti-Flat!)*: `true` pada 6–10 momen ikonik berdurasi 2–4 detik agar suara asli film masuk (VO+BGM otomatis *ducking*) + opsional `"audio_subtitle"` untuk terjemahan singkat di bagian bawah layar.
-- `ambient_sfx_db` *(opsional)*: Misal `-22.0` pada klip aksi/ledakan besar agar atmosfer suara asli film tetap terasa tipis di bawah VO+BGM.
-- `blur` *(Sensor YouTube-Safe)*: `"none"` | `"gore"` | `"center"` | `"full"` | `"box:x,y,w,h"`.
+Dibaca oleh `scripts/generate_vo.py` v3.0 untuk menghasilkan `voice_over_full.mp3`, `vo_manifest.csv`, dan **`timeline_manifest.json`**:
 
 ```json
 {
-  "movie_title": "Judul Film",
-  "tone": "santai_dramatis",
+  "movie_title": "MIDWAY",
+  "movie_year": "2019",
+  "title_card_text": "MIDWAY 2019",
+  "cold_open_sec": 9.5,
+  "model": "gemini-3.8-flash-tts",
+  "voice": "id-id-podcaster-1",
+  "tone": "cinema_storytelling",
+  "segments": [
+    {
+      "id": "01_intro",
+      "title": "Channel Intro Bumper",
+      "bgm_mood": "intro_upbeat",
+      "title_card_after_sec": 4.0,
+      "style": "warm energetic engaging Indonesian male storyteller, crisp confident intro delivery, smooth natural flow, minimal pauses, never shouting or theatrical",
+      "text": "Kembali lagi di Vigor Film, bray. Kali ini kita akan menyelami kisah nyata penuh ketegangan dalam film Midway. Tanpa berlama-lama, langsung saja kita masuk ke filmnya."
+    },
+    {
+      "id": "02_babak1_awal",
+      "title": "Babak 1 - Awal Mula Konflik",
+      "bgm_mood": "drama_piano",
+      "dialogue_break_sec": 4.0,
+      "dialogue_note": "Dialog ikonik Admiral Yamamoto + pindah mood ke dark_suspense",
+      "text": "Cerita dibuka empat tahun sebelum pertempuran besar itu pecah..."
+    },
+    {
+      "id": "03_babak1_krisis",
+      "title": "Babak 1 - Serangan Mendadak",
+      "bgm_mood": "dark_suspense",
+      "text": "Singkat cerita pada pagi hari yang awalnya tenang itu..."
+    },
+    {
+      "id": "99_outro",
+      "title": "Refleksi Moral & Penutup",
+      "bgm_mood": "emotional_outro",
+      "pause_before_sec": 5.5,
+      "style": "warm gentle reflective Indonesian male storyteller, sincere calm emotional delivery, smooth natural flow, grounded and heartfelt",
+      "text": "Di sanalah film pun selesai. Pesannya apa bray? ... Sekian dari Bang Vigor di Vigor Film, sampai jumpa di film berikutnya... bye-bye!"
+    }
+  ]
+}
+```
+
+> **Penjelasan Field Timeline v3.0:**
+> - `cold_open_sec`: Slot hening di detik `0.0` (BGM otomatis dimatikan; diisi klip Cold Open dengan audio asli film + jeda hitam).
+> - `title_card_after_sec`: Slot hening tepat setelah `01_intro` (BGM otomatis fade-out; diisi Title Card layar hitam `JUDUL FILM TAHUN`).
+> - `dialogue_break_sec`: Slot **Audio-Pivot Bridge** setelah segmen selesai (BGM otomatis di-fade out habis agar audio asli film `keep_audio: true` terdengar 100% jernih, lalu BGM segmen berikutnya fade-in mulus!).
+> - `pause_before_sec`: Slot hening tepat sebelum segmen (misal `5.5s` layar hitam dramatis sebelum `99_outro`!).
+
+---
+
+## 3. Skema `bgm_map.json` (untuk `scripts/mix_vo_bgm.py` v3.0)
+
+Peta sederhana dari nama `bgm_mood` ke file MP3 lokal (diambil dari folder Drive `BGM_YouTube_Audio_Library`):
+
+```json
+{
+  "default_bgm_db": -15.5,
+  "moods": {
+    "intro_upbeat": {
+      "file": "/path/to/bgm/Otis McDonald - Not For Nothing.mp3",
+      "volume_db": -14.5
+    },
+    "drama_piano": {
+      "file": "/path/to/bgm/Esther Abrami - No.2 Remembering Her.mp3",
+      "volume_db": -15.5
+    },
+    "dark_suspense": {
+      "file": "/path/to/bgm/Biz Baz Studio - Apprehensive at Best.mp3",
+      "volume_db": -15.0
+    },
+    "action_epic": {
+      "file": "/path/to/bgm/Aakash Gandhi - Chariots of War.mp3",
+      "volume_db": -16.0
+    },
+    "emotional_outro": {
+      "file": "/path/to/bgm/Esther Abrami - No.4 Piano Journey.mp3",
+      "volume_db": -15.0
+    }
+  }
+}
+```
+
+---
+
+## 4. Skema `clips_plan.json` (v3.0 — Clean Cinema 24fps, Chronological, Elastic Shots)
+
+Dibaca langsung oleh `scripts/render_recap_video.py` v3.0:
+- **100% Kronologis Runtut** (tidak diacak!), **durasi elastis** mengikuti adegan (`1.2s – 12.0s+`), **footage bersih native 24fps** (default `"effect": "steady"`, tanpa zoompan/vignette/fade-to-black antar bab).
+- Mendukung 3 tipe khusus struktural (`type`):
+  - `"cold_open"` → ditempatkan di `"segment_id": "__cold_open__"` (klip cepat `1.5–2.2s` + `"keep_audio": true`).
+  - `"black_pause"` → layar hitam bersih (tetap menampilkan *dual watermark*), misal jeda `2.5s` di akhir Cold Open atau `5.5s` sebelum Outro.
+  - `"title_card"` → ditempatkan di `"segment_id": "__title_card__"` (layar hitam + teks putih bold condensed reveal kiri-kanan + fade-out halus).
+  - `"clip"` *(default)* → klip cerita reguler (`segment_id` cocok dengan `id` di `vo_script.json`, atau `"<segment_id>__break"` untuk klip Audio-Pivot raw movie audio!).
+
+```json
+{
+  "movie_title": "MIDWAY 2019",
+  "cinema_bars": 21,
+  "watermark": "Vigor Film",
+  "watermark_style": "dual",
   "thumbnail_frames": [
     {
       "filename": "thumb_01.jpg",
       "timestamp": "00:45:12",
-      "note": "Ekspresi tegang tokoh utama di adegan puncak"
+      "note": "Ekspresi tegang tokoh utama di kokpit"
     }
   ],
   "clips": [
     {
-      "id": "01_hook_01",
-      "segment_id": "01_hook",
-      "segment": "SEG-01 Hook",
-      "start": "00:45:10",
-      "end": "00:45:14",
-      "effect": "zoom_in",
-      "flip": false,
-      "blur": "none",
-      "character_label": "DICK BEST",
-      "character_role": "Pilot Pengebom Tukik AS",
-      "description": "Pengenalan tokoh utama dengan lower-third nama",
-      "vo_cue": "Kenalin tokoh utama kita, Letnan Dick Best..."
-    },
-    {
-      "id": "02_babak1_05",
-      "segment_id": "02_babak1",
-      "segment": "SEG-02 Babak 1",
-      "start": "00:25:50",
-      "end": "00:25:53.5",
-      "effect": "steady",
-      "flip": false,
-      "blur": "none",
+      "id": "co_01",
+      "type": "clip",
+      "segment_id": "__cold_open__",
+      "start": "01:28:10",
+      "end": "01:28:12.2",
       "keep_audio": true,
-      "audio_subtitle": "\"Kita telah membangunkan raksasa yang tertidur.\"",
-      "description": "Sisipan dialog asli film ikonik (VO+BGM auto-duck)",
-      "vo_cue": "[JEDA DIALOG ASLI FILM]"
+      "description": "Cold open shot 1 - pesawat menukik di tengah tembakan"
     },
     {
-      "id": "02_babak1_06",
-      "segment_id": "02_babak1",
-      "segment": "SEG-02 Babak 1",
-      "start": "00:13:20",
-      "end": "00:13:24.5",
-      "effect": "slowmo",
-      "flip": false,
-      "blur": "none",
-      "ambient_sfx_db": -22.0,
-      "description": "Ledakan besar dengan suara atmosfer film tipis",
-      "vo_cue": "Ledakan demi ledakan langsung mengguncang pelabuhan..."
+      "id": "co_02",
+      "type": "clip",
+      "segment_id": "__cold_open__",
+      "start": "01:28:15",
+      "end": "01:28:17.3",
+      "keep_audio": true,
+      "description": "Cold open shot 2 - ledakan besar di dek kapal induk"
+    },
+    {
+      "id": "co_black",
+      "type": "black_pause",
+      "segment_id": "__cold_open__",
+      "duration": 2.5,
+      "description": "Layar hitam suspens pemisah Cold Open -> Intro"
+    },
+    {
+      "id": "01_intro_01",
+      "type": "clip",
+      "segment_id": "01_intro",
+      "start": "00:12:40",
+      "end": "00:12:46",
+      "fade_in": 0.5,
+      "description": "Intro bumper fade-in halus bareng gitar upbeat"
+    },
+    {
+      "id": "tc_main",
+      "type": "title_card",
+      "segment_id": "__title_card__",
+      "text": "MIDWAY 2019",
+      "duration": 4.0
+    },
+    {
+      "id": "02_babak1_01",
+      "type": "clip",
+      "segment_id": "02_babak1_awal",
+      "start": "00:01:20",
+      "end": "00:01:26.5",
+      "fade_in": 0.4,
+      "description": "Scene 1 mulai mengalir dengan fade-in halus"
+    },
+    {
+      "id": "02_babak1_pivot",
+      "type": "clip",
+      "segment_id": "02_babak1_awal__break",
+      "start": "00:25:50",
+      "end": "00:25:54",
+      "keep_audio": true,
+      "audio_subtitle": "Kita telah membangunkan raksasa yang tertidur.",
+      "description": "Audio-Pivot Bridge 4 detik dialog asli film (subtitle Netflix bersih)"
+    },
+    {
+      "id": "99_pre_outro_black",
+      "type": "black_pause",
+      "segment_id": "99_outro__pre",
+      "duration": 5.5,
+      "description": "Layar hitam hening 5.5s sebelum Pesannya apa bray?"
+    },
+    {
+      "id": "99_outro_fb1",
+      "type": "clip",
+      "segment_id": "99_outro",
+      "start": "00:05:10",
+      "end": "00:05:14.5",
+      "description": "Ending Flashback Montage 1 - momen persahabatan awal film"
     }
   ]
 }
 ```
-
----
-
-## 3. Skema `vo_script.json` (untuk `scripts/generate_vo.py` v2.0)
-
-File ini dibaca langsung oleh `scripts/generate_vo.py` (`gemini-3.8-flash-tts`, fallback otomatis `gemini-3.8-flash-lite-tts`):
-
-> **Aturan v2.0 (WAJIB):**
-> - **Sapaan 100% `"bray"`** (nol `"bro"`), **Opening ≤ 55 kata (12–20 detik)**, **Closing ≤ 60 kata (15–22 detik)**.
-> - **Bebas Napas & Mengalir Cepat:** `generate_vo.py` v2 otomatis menghapus suara tarikan napas (`highpass + agate`), memadatkan jeda hening (`>0.20s → 0.14s`), jeda antar segmen singkat (`260ms`), dan mempercepat tempo halus `--speed 1.07` (pitch natural).
-> - Jika setelah segmen tertentu akan disisipi klip dialog asli film, tambahkan `"dialogue_break_sec": 3.0` agar ada ruang bersih tanpa tabrakan VO.
-
-```json
-{
-  "movie_title": "Judul Film",
-  "model": "gemini-3.8-flash-tts",
-  "voice": "id-id-podcaster-1",
-  "tone": "santai_dramatis",
-  "segments": [
-    {
-      "id": "01_hook",
-      "title": "Cold Open Hook (Singkat)",
-      "pause_after_ms": 360,
-      "style": "brisk engaging conversational Indonesian male podcaster, snappy flowing storytelling pace, clear confident delivery, minimal pauses, grounded and never theatrical",
-      "text": "Bayangin lo kejebak di dalam kokpit dengan paru-paru terbakar, tapi satu bom lo menentukan nasib satu negara. Bareng Bang Vigor di Vigor Film, langsung aja kita bedah filmnya dari awal, bray!"
-    },
-    {
-      "id": "02_babak1",
-      "title": "Babak 1 - Awal Cerita",
-      "dialogue_break_sec": 3.0,
-      "text": "Semuanya mulai empat tahun sebelumnya di Tokyo, pas Edwin Layton masih bertugas sebagai perwira intelijen..."
-    }
-  ]
-}
-```
-

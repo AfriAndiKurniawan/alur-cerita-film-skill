@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """
-Generator audio Voice-Over (VO) otomatis menggunakan Google AI Studio
-(Gemini 3.8 Flash TTS / Gemini 3.8 Flash-Lite TTS) untuk skill Alur Cerita Film.
+Generator audio Voice-Over (VO) v3.0 — Vigor Film (Cinema Storytelling Edition ala Mr.Babao).
 
-Fitur:
-- Menggunakan endpoint resmi Gemini API v1beta dengan speechMetadata.style dan tag jeda (<short pause>, <sigh>, dll).
-- Membaca API key dari environment variable (prioritas: GEMINI_TTS_API_KEY -> GOOGLE_AI_STUDIO_API_KEY -> GEMINI_API_KEY).
-- Memecah segmen panjang secara cerdas di batas kalimat agar stabil dan tidak terpotong.
-- Retry otomatis dengan backoff saat rate limit (HTTP 429/503) + dukungan --resume.
-- Post-processing FFmpeg: trim fade-out halus, ekspor MP3 per segmen, gabung jadi voice_over_full.mp3 dengan jeda antar segmen, dan buat vo_manifest.csv berisi durasi & timestamp presisi.
+Fitur v3.0:
+- Endpoint resmi Gemini API v1beta (gemini-3.8-flash-tts, auto-fallback gemini-3.8-flash-lite-tts)
+  dengan suara permanen id-id-podcaster-1.
+- Preset style v3.0 hangat, dalam, tenang & mengalir (semi-formal storytelling ala Mr.Babao).
+- Bebas suara tarikan napas (highpass=f=85 + agate=-33dB), pemadatan jeda rapat (>0.20s -> 0.14s),
+  jeda segmen normal 260ms, tempo normal natural --speed 1.0, dan --resume.
+- Timeline-Aware Master VO Assembly:
+  Otomatis membangun slot hening presisi untuk:
+  - cold_open_sec         : Silent-VO Cold Open (00:00..Xs, audio/SFX asli film)
+  - title_card_after_sec  : Jeda layar hitam Title Card setelah 01_intro (misal 4.0s)
+  - dialogue_break_sec    : Jeda Audio-Pivot Bridge (2.5–10s suara dialog/SFX asli film + ganti mood BGM)
+  - pause_before_sec      : Jeda hitam dramatis sebelum segmen (misal 5.5s sebelum outro)
+- Menghasilkan voice_over_full.mp3, vo_segments/*.mp3, vo_manifest.csv, dan timeline_manifest.json
+  (dibaca otomatis oleh mix_vo_bgm.py v3.0 dan render_recap_video.py v3.0 untuk sinkronisasi milidetik).
 """
 
 from __future__ import annotations
@@ -30,21 +37,38 @@ from typing import Any
 
 
 TONE_STYLE_PRESETS: dict[str, str] = {
+    "cinema_storytelling": (
+        "calm warm deep intimate Indonesian male storyteller, smooth cinematic narrative pacing, "
+        "grounded emotional nuance, clear natural articulation, minimal pauses, never theatrical or rushed"
+    ),
+    "intro_bumper": (
+        "warm energetic engaging Indonesian male storyteller, crisp confident intro delivery, "
+        "smooth natural flow, minimal pauses, never shouting or theatrical"
+    ),
+    "tension_suspense": (
+        "calm focused deep Indonesian male storyteller, controlled understated suspense, "
+        "smooth steady cinematic pacing, minimal pauses, never exaggerated"
+    ),
+    "outro_reflection": (
+        "warm gentle reflective Indonesian male storyteller, sincere calm emotional delivery, "
+        "smooth natural flow, grounded and heartfelt"
+    ),
+    # Alias kompatibilitas v2.0
     "santai_dramatis": (
-        "brisk engaging conversational Indonesian male podcaster, snappy flowing storytelling pace, "
-        "clear confident delivery, minimal pauses, grounded and never theatrical"
+        "calm warm deep intimate Indonesian male storyteller, smooth cinematic narrative pacing, "
+        "grounded emotional nuance, clear natural articulation, minimal pauses, never theatrical or rushed"
     ),
     "misterius_tegang": (
-        "focused grounded Indonesian male storyteller, crisp steady pacing, "
-        "natural understated suspense, minimal pauses, never theatrical or exaggerated"
+        "calm focused deep Indonesian male storyteller, controlled understated suspense, "
+        "smooth steady cinematic pacing, minimal pauses, never exaggerated"
     ),
     "komedi_roasting": (
-        "casual lively Indonesian male podcaster, snappy conversational pacing, "
+        "warm engaging Indonesian male storyteller, crisp natural conversational pacing, "
         "subtle witty delivery, flowing and never exaggerated"
     ),
     "serius_analitis": (
-        "clear composed Indonesian male podcast host, crisp measured pacing, "
-        "thoughtful grounded tone, natural flowing delivery"
+        "calm composed deep Indonesian male storyteller, crisp measured cinematic pacing, "
+        "thoughtful grounded tone, smooth natural delivery"
     ),
 }
 
@@ -98,12 +122,12 @@ def get_audio_duration(audio_path: Path) -> float:
         check=False,
     )
     try:
-        return float(res.stdout.strip() or 0.0)
+        return float((res.stdout or "").strip() or 0.0)
     except ValueError:
         return 0.0
 
 
-def split_text_chunks(text: str, max_chars: int = 1400) -> list[str]:
+def split_text_chunks(text: str, max_chars: int = 2800) -> list[str]:
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return []
@@ -124,7 +148,6 @@ def split_text_chunks(text: str, max_chars: int = 1400) -> list[str]:
     if buf:
         chunks.append(buf)
 
-    # Jika masih ada satu kalimat super panjang, potong di koma/spasi
     final_chunks: list[str] = []
     for ch in chunks:
         if len(ch) <= max_chars:
@@ -145,7 +168,6 @@ def split_text_chunks(text: str, max_chars: int = 1400) -> list[str]:
 
 
 def build_voice_config(voice: str) -> dict[str, Any]:
-    # Mendukung prebuilt voiceName (misal Charon, Kore, Puck) maupun stored custom voice ID (voice_...)
     if voice.startswith("voice_") or voice.startswith("voicekey_"):
         return {"voice": voice}
     return {"prebuiltVoiceConfig": {"voiceName": voice}}
@@ -201,7 +223,6 @@ def call_gemini_tts(
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", errors="replace")[:800]
             last_err = f"HTTP {e.code}: {err_body}"
-            # Jika kuota harian (RPD) Free Tier gemini-3.8-flash-tts habis, langsung fallback ke lite-tts
             if (
                 e.code == 429
                 and model == "gemini-3.8-flash-tts"
@@ -241,8 +262,7 @@ def call_gemini_tts(
         except Exception as e:
             last_err = str(e)
             if attempt < max_retries:
-                wait_s = 5 * attempt
-                time.sleep(wait_s)
+                time.sleep(5 * attempt)
                 continue
             raise RuntimeError(last_err) from e
 
@@ -253,7 +273,6 @@ def write_raw_audio(raw_bytes: bytes, mime: str, target_wav: Path) -> None:
     if raw_bytes[:4] == b"RIFF" or "wav" in mime.lower():
         target_wav.write_bytes(raw_bytes)
         return
-    # Fallback jika raw PCM L16 24kHz mono
     tmp_pcm = target_wav.with_suffix(".pcm")
     tmp_pcm.write_bytes(raw_bytes)
     run_cmd(
@@ -276,20 +295,17 @@ def write_raw_audio(raw_bytes: bytes, mime: str, target_wav: Path) -> None:
     tmp_pcm.unlink(missing_ok=True)
 
 
-def compute_adaptive_pause_ms(seg: dict[str, Any], default_pause_ms: int, is_last: bool) -> int:
-    if is_last:
-        return 0
-    # Jika segmen punya jeda khusus untuk sisipan dialog asli film (misal 2.5–4.0 detik)
-    if seg.get("dialogue_break_sec") is not None:
-        return max(0, int(round(float(seg["dialogue_break_sec"]) * 1000)))
-    if "pause_after_ms" in seg and seg["pause_after_ms"] is not None:
-        return max(0, int(seg["pause_after_ms"]))
-    label = f"{seg.get('id', '')} {seg.get('title', '')}".lower()
-    if "hook" in label:
-        return 360
-    if any(k in label for k in ("klimaks", "twist", "climax", "ending")):
-        return 400
-    return max(0, default_pause_ms)
+def infer_segment_style(seg: dict[str, Any], default_style: str) -> str:
+    if str(seg.get("style") or "").strip():
+        return str(seg["style"]).strip()
+    label = f"{seg.get('id', '')} {seg.get('title', '')} {seg.get('bgm_mood', '')}".lower()
+    if any(k in label for k in ("intro", "hook", "bumper")):
+        return TONE_STYLE_PRESETS["intro_bumper"]
+    if any(k in label for k in ("outro", "closing", "penutup", "refleksi")):
+        return TONE_STYLE_PRESETS["outro_reflection"]
+    if any(k in label for k in ("suspense", "tegang", "klimaks", "climax", "krisis", "bahaya")):
+        return TONE_STYLE_PRESETS["tension_suspense"]
+    return default_style
 
 
 def clean_and_encode_segment(
@@ -305,16 +321,13 @@ def clean_and_encode_segment(
     for idx, wp in enumerate(wav_parts):
         dur = get_audio_duration(wp)
         c_wav = wp.with_name(f"{wp.stem}_clean_{idx}.wav")
-        # 1. Potong ujung sangat halus (~35ms) dari trailing static
         trim_sec = max(0.2, dur - (trim_tail_ms / 1000.0)) if dur > 0.5 else dur
         af_chain = [f"atrim=0:{trim_sec:.3f}"]
 
-        # 2. Hilangkan suara tarikan napas & gemuruh rendah tanpa memotong konsonan bicara
         if remove_breaths:
             af_chain.append("highpass=f=85")
             af_chain.append("agate=threshold=-33dB:ratio=4:attack=6:release=55:knee=2.5")
 
-        # 3. Padatkan jeda antar-kalimat agar mengalir cepat & natural ala channel recap YouTube
         if tighten_silence and dur > 1.0:
             af_chain.append(
                 "silenceremove=start_periods=1:start_duration=0.03:start_silence=0.02:start_threshold=-34dB:"
@@ -324,7 +337,6 @@ def clean_and_encode_segment(
                 "areverse,silenceremove=start_periods=1:start_duration=0.03:start_silence=0.03:start_threshold=-34dB,areverse"
             )
 
-        # 4. Sedikit percepat tempo VO (default 1.07x) dengan pitch suara tetap natural
         if abs(speed - 1.0) >= 0.01:
             clamped_spd = max(0.85, min(1.30, float(speed)))
             af_chain.append(f"atempo={clamped_spd:.3f}")
@@ -346,7 +358,6 @@ def clean_and_encode_segment(
                 str(c_wav),
             ]
         )
-        # Tambah fade-out halus 25ms berdasarkan durasi aktual pasca-trim
         c_dur = get_audio_duration(c_wav)
         if c_dur > 0.2:
             faded_wav = wp.with_name(f"{wp.stem}_fade_{idx}.wav")
@@ -435,44 +446,71 @@ def clean_and_encode_segment(
         cp.unlink(missing_ok=True)
 
 
-def concat_full_vo(segment_items: list[tuple[Path, int]], out_full_mp3: Path) -> None:
-    if not segment_items:
-        return
-    if len(segment_items) == 1:
-        shutil.copyfile(segment_items[0][0], out_full_mp3)
+def assemble_master_vo(timeline_pieces: list[dict[str, Any]], out_full_mp3: Path) -> None:
+    """
+    Gabungkan seluruh potongan VO & slot hening (Cold Open, Title Card, Audio-Pivot, Pre-Outro)
+    lewat PCM WAV 48kHz agar nol drift MP3 padding, lalu loudnorm -16 LUFS ke voice_over_full.mp3.
+    """
+    if not timeline_pieces:
         return
 
-    tmp_dir = out_full_mp3.parent / "_tmp_concat"
+    tmp_dir = out_full_mp3.parent / "_tmp_master_vo"
     tmp_dir.mkdir(parents=True, exist_ok=True)
+    wav_list: list[Path] = []
     sil_cache: dict[int, Path] = {}
 
-    concat_txt = tmp_dir / "list.txt"
+    for idx, piece in enumerate(timeline_pieces):
+        kind = piece["kind"]
+        if kind == "silence":
+            dur_ms = int(round(float(piece["duration_sec"]) * 1000))
+            if dur_ms <= 0:
+                continue
+            if dur_ms not in sil_cache:
+                sf = tmp_dir / f"sil_{dur_ms}ms.wav"
+                run_cmd(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-v",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        f"anullsrc=r=48000:cl=mono:d={dur_ms / 1000.0:.3f}",
+                        "-c:a",
+                        "pcm_s16le",
+                        str(sf),
+                    ]
+                )
+                sil_cache[dur_ms] = sf
+            wav_list.append(sil_cache[dur_ms])
+        else:
+            src_mp3 = Path(piece["path"])
+            dst_wav = tmp_dir / f"seg_{idx:03d}.wav"
+            run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(src_mp3),
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "1",
+                    "-c:a",
+                    "pcm_s16le",
+                    str(dst_wav),
+                ]
+            )
+            wav_list.append(dst_wav)
+
+    concat_txt = tmp_dir / "master_list.txt"
     with concat_txt.open("w", encoding="utf-8") as f:
-        for i, (seg_path, pause_ms) in enumerate(segment_items):
-            safe_p = str(seg_path).replace("'", "'\\''")
+        for wp in wav_list:
+            safe_p = str(wp).replace("'", "'\\''")
             f.write(f"file '{safe_p}'\n")
-            if i < len(segment_items) - 1 and pause_ms > 0:
-                if pause_ms not in sil_cache:
-                    sil_file = tmp_dir / f"sil_{pause_ms}ms.mp3"
-                    run_cmd(
-                        [
-                            "ffmpeg",
-                            "-y",
-                            "-v",
-                            "error",
-                            "-f",
-                            "lavfi",
-                            "-i",
-                            f"anullsrc=r=24000:cl=mono:d={pause_ms / 1000.0:.3f}",
-                            "-c:a",
-                            "libmp3lame",
-                            "-b:a",
-                            "192k",
-                            str(sil_file),
-                        ]
-                    )
-                    sil_cache[pause_ms] = sil_file
-                f.write(f"file '{sil_cache[pause_ms]}'\n")
 
     run_cmd(
         [
@@ -487,11 +525,15 @@ def concat_full_vo(segment_items: list[tuple[Path, int]], out_full_mp3: Path) ->
             "-i",
             str(concat_txt),
             "-af",
-            "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "loudnorm=I=-16:TP=-1.5:LRA=9",
             "-c:a",
             "libmp3lame",
             "-b:a",
             "192k",
+            "-ar",
+            "48000",
+            "-ac",
+            "1",
             str(out_full_mp3),
         ]
     )
@@ -500,36 +542,28 @@ def concat_full_vo(segment_items: list[tuple[Path, int]], out_full_mp3: Path) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Buat audio Voice-Over YouTube dari vo_script.json menggunakan Google AI Studio (Gemini 3.8 TTS)."
+        description="Buat audio Voice-Over v3.0 (timeline-aware Cold Open, Title Card, Audio-Pivot, Multi-BGM) via Gemini 3.8 TTS."
     )
     parser.add_argument("--script", required=True, help="Path file vo_script.json.")
     parser.add_argument("--out", required=True, help="Folder output audio VO.")
-    parser.add_argument(
-        "--model",
-        default=None,
-        help=f"Override model TTS (misal gemini-3.8-flash-tts atau gemini-3.8-flash-lite-tts). Default: {DEFAULT_MODEL}.",
-    )
-    parser.add_argument(
-        "--voice",
-        default=None,
-        help=f"Override suara (misal id-id-podcaster-1, id-id-assistant-1, Fenrir, Charon, atau custom voice_... ID). Default: {DEFAULT_VOICE}.",
-    )
+    parser.add_argument("--model", default=None, help=f"Override model TTS. Default: {DEFAULT_MODEL}.")
+    parser.add_argument("--voice", default=None, help=f"Override suara. Default: {DEFAULT_VOICE}.")
     parser.add_argument(
         "--pause-ms",
         type=int,
         default=260,
-        help="Jeda singkat antar segmen normal dalam ms agar mengalir cepat. Default: 260.",
+        help="Jeda singkat antar segmen normal dalam ms. Default: 260.",
     )
     parser.add_argument(
         "--speed",
         type=float,
         default=1.0,
-        help="Faktor kecepatan tempo VO (1.0 = normal natural, pitch tetap terjaga via atempo). Default: 1.0.",
+        help="Faktor kecepatan tempo VO (1.0 = normal natural). Default: 1.0.",
     )
     parser.add_argument(
         "--keep-breaths",
         action="store_true",
-        help="Nonaktifkan filter penghapus suara tarikan napas (default: suara napas otomatis dihapus).",
+        help="Nonaktifkan filter penghapus suara tarikan napas.",
     )
     parser.add_argument(
         "--no-tighten-silence",
@@ -540,7 +574,7 @@ def main() -> int:
         "--delay",
         type=float,
         default=2.0,
-        help="Jeda detik antar request API agar ramah kuota/rate-limit. Default: 2.0.",
+        help="Jeda detik antar request API. Default: 2.0.",
     )
     parser.add_argument(
         "--resume",
@@ -554,14 +588,6 @@ def main() -> int:
             print(f"[ERROR] '{tool}' tidak ditemukan di PATH.", file=sys.stderr)
             return 1
 
-    api_key = get_api_key()
-    if not api_key:
-        print(
-            "[ERROR] API key Google AI Studio tidak ditemukan. Set GEMINI_TTS_API_KEY.",
-            file=sys.stderr,
-        )
-        return 1
-
     script_path = Path(args.script).expanduser().resolve()
     if not script_path.exists():
         print(f"[ERROR] File script tidak ditemukan: {script_path}", file=sys.stderr)
@@ -570,9 +596,9 @@ def main() -> int:
     data = json.loads(script_path.read_text(encoding="utf-8"))
     model = args.model or data.get("model") or DEFAULT_MODEL
     voice = args.voice or data.get("voice") or DEFAULT_VOICE
-    tone = data.get("tone") or "santai_dramatis"
+    tone = data.get("tone") or "cinema_storytelling"
     default_style = data.get("style") or TONE_STYLE_PRESETS.get(
-        tone, TONE_STYLE_PRESETS["santai_dramatis"]
+        tone, TONE_STYLE_PRESETS["cinema_storytelling"]
     )
     raw_segments = [s for s in (data.get("segments") or []) if str(s.get("text") or "").strip()]
 
@@ -582,18 +608,72 @@ def main() -> int:
     seg_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    created_items: list[tuple[Path, int]] = []
+    # Hanya wajib punya API key jika ada segmen yang belum ter-render (bisa re-assemble via --resume tanpa kuota!)
+    needs_tts = False
+    for idx, seg in enumerate(raw_segments, start=1):
+        seg_id = sanitize_filename(str(seg.get("id") or f"{idx:02d}_seg"))
+        out_mp3 = seg_dir / f"{seg_id}.mp3"
+        if not (args.resume and out_mp3.exists() and out_mp3.stat().st_size > 1000):
+            needs_tts = True
+            break
+
+    api_key = get_api_key()
+    if needs_tts and not api_key:
+        print(
+            "[ERROR] API key Google AI Studio tidak ditemukan. Set GEMINI_TTS_API_KEY.",
+            file=sys.stderr,
+        )
+        return 1
+
+    timeline_pieces: list[dict[str, Any]] = []
+    slots: dict[str, dict[str, Any]] = {}
+    mute_bgm_windows: list[dict[str, Any]] = []
+    bgm_spans: list[dict[str, Any]] = []
     manifest_rows: list[dict[str, Any]] = []
     cursor_sec = 0.0
 
+    # 1. Silent-VO Cold Open di t=0.0 (opsional, standar v3.0: 8–10 detik)
+    cold_open_sec = round(max(0.0, float(data.get("cold_open_sec") or 0.0)), 3)
+    if cold_open_sec > 0.05:
+        timeline_pieces.append({"kind": "silence", "duration_sec": cold_open_sec})
+        slots["__cold_open__"] = {
+            "start_sec": 0.0,
+            "end_sec": cold_open_sec,
+            "duration_sec": cold_open_sec,
+            "kind": "cold_open",
+        }
+        mute_bgm_windows.append(
+            {"start_sec": 0.0, "end_sec": cold_open_sec, "reason": "cold_open"}
+        )
+        cursor_sec = cold_open_sec
+
+    # 2. Generate / Resume setiap segmen VO dan susun timeline presisi
     for idx, seg in enumerate(raw_segments, start=1):
         is_last = idx == len(raw_segments)
         seg_id = sanitize_filename(str(seg.get("id") or f"{idx:02d}_seg"))
         title = str(seg.get("title") or seg_id)
         text = str(seg.get("text") or "").strip()
-        style = str(seg.get("style") or default_style).strip()
+        style = infer_segment_style(seg, default_style)
         seg_voice = str(seg.get("voice") or voice).strip()
-        pause_ms = compute_adaptive_pause_ms(seg, args.pause_ms, is_last=is_last)
+        bgm_mood = str(seg.get("bgm_mood") or "").strip()
+
+        # Opsional jeda hitam dramatis SEBELUM segmen (misal pause_before_sec: 5.5 sebelum outro)
+        pause_before_sec = round(max(0.0, float(seg.get("pause_before_sec") or 0.0)), 3)
+        if pause_before_sec > 0.05:
+            pre_st = round(cursor_sec, 3)
+            pre_en = round(cursor_sec + pause_before_sec, 3)
+            timeline_pieces.append({"kind": "silence", "duration_sec": pause_before_sec})
+            slots[f"{seg_id}__pre"] = {
+                "start_sec": pre_st,
+                "end_sec": pre_en,
+                "duration_sec": pause_before_sec,
+                "kind": "black_pause",
+            }
+            if not bool(seg.get("keep_bgm_before", False)):
+                mute_bgm_windows.append(
+                    {"start_sec": pre_st, "end_sec": pre_en, "reason": f"pause_before:{seg_id}"}
+                )
+            cursor_sec = pre_en
 
         out_mp3 = seg_dir / f"{seg_id}.mp3"
         if args.resume and out_mp3.exists() and out_mp3.stat().st_size > 1000:
@@ -630,14 +710,79 @@ def main() -> int:
             for wp in wav_parts:
                 wp.unlink(missing_ok=True)
 
-        dur = round(get_audio_duration(out_mp3), 2)
-        pause_sec = round(pause_ms / 1000.0, 2)
-        slot_dur = round(dur + pause_sec, 2)
-        start_in_full = round(cursor_sec, 2)
-        end_in_full = round(cursor_sec + dur, 2)
-        cursor_sec = round(cursor_sec + slot_dur, 2)
+        dur = round(get_audio_duration(out_mp3), 3)
+        vo_st = round(cursor_sec, 3)
+        vo_en = round(cursor_sec + dur, 3)
+        timeline_pieces.append({"kind": "vo", "path": str(out_mp3), "duration_sec": dur})
+        cursor_sec = vo_en
 
-        created_items.append((out_mp3, pause_ms))
+        # Hitung jenis jeda SETELAH segmen:
+        # Prioritas: title_card_after_sec -> dialogue_break_sec -> pause_after_ms / normal default
+        tc_after_sec = round(max(0.0, float(seg.get("title_card_after_sec") or 0.0)), 3)
+        dlg_break_sec = round(max(0.0, float(seg.get("dialogue_break_sec") or 0.0)), 3)
+        normal_pause_sec = 0.0
+        if not is_last and tc_after_sec <= 0.05 and dlg_break_sec <= 0.05:
+            if seg.get("pause_after_ms") is not None:
+                normal_pause_sec = round(max(0.0, float(seg["pause_after_ms"]) / 1000.0), 3)
+            else:
+                normal_pause_sec = round(max(0.0, args.pause_ms / 1000.0), 3)
+
+        slot_end = round(vo_en + normal_pause_sec, 3)
+        slot_dur = round(slot_end - vo_st, 3)
+        slots[seg_id] = {
+            "start_sec": vo_st,
+            "end_sec": slot_end,
+            "vo_start_sec": vo_st,
+            "vo_end_sec": vo_en,
+            "duration_sec": slot_dur,
+            "kind": "vo",
+            "bgm_mood": bgm_mood,
+        }
+
+        # Catat span BGM — gabungkan otomatis dengan span sebelumnya jika mood sama & tidak terputus mute_window
+        if bgm_mood:
+            if (
+                bgm_spans
+                and bgm_spans[-1]["mood"] == bgm_mood
+                and abs(bgm_spans[-1]["end_sec"] - vo_st) <= 0.65
+            ):
+                bgm_spans[-1]["end_sec"] = slot_end
+            else:
+                bgm_spans.append({"mood": bgm_mood, "start_sec": vo_st, "end_sec": slot_end})
+
+        if normal_pause_sec > 0.01:
+            timeline_pieces.append({"kind": "silence", "duration_sec": normal_pause_sec})
+            cursor_sec = slot_end
+
+        if tc_after_sec > 0.05:
+            tc_st = round(cursor_sec, 3)
+            tc_en = round(cursor_sec + tc_after_sec, 3)
+            timeline_pieces.append({"kind": "silence", "duration_sec": tc_after_sec})
+            slots["__title_card__"] = {
+                "start_sec": tc_st,
+                "end_sec": tc_en,
+                "duration_sec": tc_after_sec,
+                "kind": "title_card",
+                "text": str(data.get("title_card_text") or data.get("movie_title") or "").strip(),
+            }
+            mute_bgm_windows.append({"start_sec": tc_st, "end_sec": tc_en, "reason": "title_card"})
+            cursor_sec = tc_en
+
+        if dlg_break_sec > 0.05:
+            br_st = round(cursor_sec, 3)
+            br_en = round(cursor_sec + dlg_break_sec, 3)
+            timeline_pieces.append({"kind": "silence", "duration_sec": dlg_break_sec})
+            slots[f"{seg_id}__break"] = {
+                "start_sec": br_st,
+                "end_sec": br_en,
+                "duration_sec": dlg_break_sec,
+                "kind": "audio_pivot",
+            }
+            mute_bgm_windows.append(
+                {"start_sec": br_st, "end_sec": br_en, "reason": f"audio_pivot:{seg_id}"}
+            )
+            cursor_sec = br_en
+
         manifest_rows.append(
             {
                 "order": idx,
@@ -645,11 +790,13 @@ def main() -> int:
                 "title": title,
                 "filename": out_mp3.name,
                 "voice": seg_voice,
-                "duration_sec": dur,
-                "pause_after_sec": pause_sec,
-                "slot_duration_sec": slot_dur,
-                "start_in_full_hms": format_ts(start_in_full),
-                "end_in_full_hms": format_ts(end_in_full),
+                "bgm_mood": bgm_mood,
+                "duration_sec": round(dur, 2),
+                "pause_after_sec": round(normal_pause_sec, 2),
+                "slot_duration_sec": round(slot_dur, 2),
+                "dialogue_break_sec": round(dlg_break_sec, 2),
+                "start_in_full_hms": format_ts(vo_st),
+                "end_in_full_hms": format_ts(vo_en),
                 "word_count": len(text.split()),
             }
         )
@@ -657,8 +804,10 @@ def main() -> int:
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
     full_mp3 = out_dir / "voice_over_full.mp3"
-    if created_items:
-        concat_full_vo(created_items, full_mp3)
+    if timeline_pieces:
+        assemble_master_vo(timeline_pieces, full_mp3)
+
+    actual_total_sec = round(get_audio_duration(full_mp3), 3) if full_mp3.exists() else round(cursor_sec, 3)
 
     manifest_path = out_dir / "vo_manifest.csv"
     with manifest_path.open("w", encoding="utf-8", newline="") as f:
@@ -668,9 +817,11 @@ def main() -> int:
             "title",
             "filename",
             "voice",
+            "bgm_mood",
             "duration_sec",
             "pause_after_sec",
             "slot_duration_sec",
+            "dialogue_break_sec",
             "start_in_full_hms",
             "end_in_full_hms",
             "word_count",
@@ -679,15 +830,34 @@ def main() -> int:
         writer.writeheader()
         writer.writerows(manifest_rows)
 
+    timeline_obj = {
+        "movie_title": str(data.get("movie_title") or ""),
+        "title_card_text": str(data.get("title_card_text") or data.get("movie_title") or ""),
+        "cold_open_sec": cold_open_sec,
+        "planned_total_sec": round(cursor_sec, 3),
+        "actual_total_sec": actual_total_sec,
+        "slots": slots,
+        "bgm_spans": bgm_spans,
+        "mute_bgm_windows": mute_bgm_windows,
+    }
+    timeline_path = out_dir / "timeline_manifest.json"
+    timeline_path.write_text(json.dumps(timeline_obj, indent=2, ensure_ascii=False), encoding="utf-8")
+
     result = {
         "model": model,
         "voice": voice,
         "tone": tone,
+        "speed": args.speed,
         "tighten_silence": not args.no_tighten_silence,
-        "segments_generated": len(created_items),
+        "remove_breaths": not args.keep_breaths,
+        "segments_generated": len(manifest_rows),
+        "cold_open_sec": cold_open_sec,
+        "bgm_spans_count": len(bgm_spans),
+        "mute_bgm_windows_count": len(mute_bgm_windows),
         "full_vo_file": full_mp3.name if full_mp3.exists() else None,
-        "full_vo_duration_hms": format_ts(get_audio_duration(full_mp3)) if full_mp3.exists() else "00:00:00",
+        "full_vo_duration_hms": format_ts(actual_total_sec),
         "manifest_csv": manifest_path.name,
+        "timeline_manifest": timeline_path.name,
     }
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0

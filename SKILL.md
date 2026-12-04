@@ -1,31 +1,36 @@
 ---
 name: alur-cerita-film
-description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket produksi YouTube Alur Cerita Film Vigor Film dalam 2 FASE terkontrol: FASE 1 (Naskah bahasa lisan Bang Vigor sapaan 'bray', opening/closing singkat, Voice-Over id-id-podcaster-1 cepat 1.07x bebas napas & jeda padat — WAJIB berhenti untuk review & revisi user dulu), lalu FASE 2 setelah disetujui (Auto-Edit 1080p 30fps dengan klip maks 5 detik sinkron narasi, acak sebagai aksen ringan, keterangan teks nama karakter, sisipan suara dialog/SFX asli film biar tidak flat, auto-mix BGM, blur YouTube-safe, watermark VIGOR FILM, paket klip CapCut, dan upload ke Google Drive)."
+description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau file lokal, lalu menghasilkan paket produksi YouTube Alur Cerita Film Vigor Film v3.0 (Cinema Storytelling Edition ala Mr.Babao) dalam 2 FASE terkontrol: FASE 1 (Naskah semi-formal storytelling hangat & mengalir dengan sapaan 'bray' hemat di intro/outro, struktur 5 babak Cold Open + Intro + Title Card + Audio-Pivot + Refleksi Moral, Voice-Over id-id-podcaster-1 tempo normal 1.0x bebas napas & jeda padat — WAJIB berhenti untuk review & revisi user dulu), lalu FASE 2 setelah disetujui (Auto-Edit Clean Cinema 1080p 24fps tanpa zoompan/vignette/acak, 100% runtut kronologis durasi shot elastis, Multi-BGM dinamis per emosi dengan Audio-Pivot Bridge suara asli film, Title Card otomatis, subtitle dialog gaya Netflix tanpa kotak hitam, dual watermark Vigor Film, blur YouTube-safe, Ending Flashback Montage, paket klip CapCut, dan upload ke Google Drive)."
 ---
 
-# Alur Cerita Film — Vigor Film (2-Phase Pro YouTube Movie Recap Pipeline v2.0)
+# Alur Cerita Film — Vigor Film v3.0 (Cinema Storytelling Edition ala Mr.Babao)
 
-Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB** untuk mengubah film panjang (2+ jam di Google Drive atau lokal) menjadi konten **YouTube Vigor Film** berkualitas tinggi:
+Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB** untuk mengubah film panjang (2+ jam di Google Drive atau lokal) menjadi konten **YouTube Vigor Film** berstandar sinematik papan atas (mengadopsi disiplin editing, ritme, multi-BGM, dan storytelling *Mr.Babao*):
 
-- **FASE 1 (Analisis Film → Naskah Bang Vigor → Audio VO Bersih & Cepat → STOP UNTUK REVIEW USER!):**
-  Jangan pernah langsung render video! Selesaikan analisis film, naskah + SEO pack, dan audio Voice-Over (`id-id-podcaster-1`, tempo `1.07x`, bebas suara napas, jeda rapat mengalir, sapaan **hanya `"bray"`**, opening & closing singkat), lalu **berhenti dan serahkan ke user untuk dicek & direvisi** sampai user menyatakan *"Oke / Lanjut editing!"*.
-- **FASE 2 (Editing Video 1080p Pro — HANYA SETELAH FASE 1 DISETUJUI!):**
-  Render `VigorFilm_Final.mp4` (`1920×1080` 30fps, durasi minimal 18 menit) dengan:
-  - **Sinkronisasi visual presisi mengikuti narasi** (klip kronologis 3–5 detik, **maksimal 5.0 detik**; pengacakan `--shuffle-mode accent` hanya sebagai aksen tambahan ringan agar frame tidak ngasal melompat sebelum narasi selesai).
-  - **Sisipan suara percakapan / SFX asli film** (`"keep_audio": true` + subtitle bersih & `"ambient_sfx_db"` di momen aksi/dialog ikonik) dengan *auto-ducking* agar video hidup dan tidak flat!
-  - **Keterangan teks nama karakter (`character_label` + `character_role`)** saat tokoh utama/penting pertama kali muncul.
-  - **Auto-mix BGM** (YouTube Audio Library), **blur YouTube-safe**, `--crop-bottom` bila film sumber punya hardsub/iklan, color grade sinematik, watermark **`VIGOR FILM`**, serta paket klip CapCut (`clips_all.zip`) & 3 thumbnail Full HD, lalu upload lengkap ke Google Drive.
+- **FASE 1 (Analisis Film → Naskah Semi-Formal Sinematik → Audio VO & Timeline Master → STOP UNTUK REVIEW USER!):**
+  Jangan pernah langsung render video! Selesaikan analisis film, naskah 5 babak semi-formal hangat & mengalir (`id-id-podcaster-1`, tempo normal `1.0x`, bebas suara napas, jeda padat `260ms`, sapaan **`"bray"` hemat & ikonik** hanya di intro & closing `"Pesannya apa bray?"`), beserta pemetaan **Multi-BGM 5 mood** dan **8–14 titik Audio-Pivot Bridge**, lalu **berhenti dan serahkan ke user untuk dicek & direvisi** sampai user menyatakan *"Oke / Lanjut editing!"*.
+- **FASE 2 (Clean Cinema 24fps Auto-Edit — HANYA SETELAH FASE 1 DISETUJUI!):**
+  Render `VigorFilm_Final.mp4` (`1920×1080` **`24fps`** native cinema, durasi **≥ 18 menit**, ideal 19–22 menit) dengan:
+  - **100% Clean Native Cinema Footage:** Nol `zoompan` palsu, nol vignette gelap, nol color grading berlebihan, nol fade-to-black di setiap pergantian bab.
+  - **100% Kronologis Runtut (Nol Acak!) & Durasi Shot Elastis:** Mengikuti alur adegan asli film (*Scene-Flow Compression*, durasi fleksibel `1.2s–12.0s+` mengikuti ritme adegan, bukan dipaksa seragam 5 detik).
+  - **Struktur 5 Babak Sinematik Otomatis:**
+    1. **Silent-VO Cold Open (`8–10s`):** Cuplikan cepat `1.5–2.2s` + 100% suara/SFX asli film + `2.5s` layar hitam suspens.
+    2. **Channel Intro Bumper (`15–24s`):** BGM `intro_upbeat` enerjik + `0.5s` fade-in visual.
+    3. **Clean Title Card (`4.0s`):** Layar hitam + teks putih bold uppercase `JUDUL FILM TAHUN` (reveal halus → tahan → fade-out) → `0.4s` fade-in Scene 1.
+    4. **Alur Cerita + Multi-BGM "Audio-Pivot Bridge":** BGM otomatis berganti sesuai emosi (`drama_piano`, `dark_suspense`, `action_epic`, dll.) dan otomatis **dimatikan ke hening total** selama klip dialog/SFX asli film (`2.5–8s`) sehingga suara asli film tampil jernih dengan subtitle gaya Netflix tanpa kotak hitam!
+    5. **Refleksi Moral & Ending Flashback Montage:** `5.5s` layar hitam dramatis → `"Di sanalah film pun selesai. Pesannya apa bray?"` di atas montase flashback hangat + BGM `emotional_outro`.
+  - **Dual Watermark `Vigor Film`** tipis bersih di pojok kiri-atas & kanan-bawah, blur YouTube-safe, `--crop-bottom` bila film sumber punya hardsub/iklan, paket klip CapCut (`clips_all.zip`), dan 3 thumbnail Full HD bersih.
 
 ## Resource Bundled
 
-- `references/channel-persona.md` — **WAJIB DIBACA**: Ciri khas **Bang Vigor (Vigor Film)** v2.0 (sapaan **HANYA `"bray"`**, opening & closing singkat padat, 100% bahasa lisan anti-lebay, formula 3-in-1, tanpa napas/jeda lambat, aman monetisasi YouTube).
-- `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre.
-- `references/output-template.md` — Template baku naskah akhir, `vo_script.json`, dan skema `clips_plan.json` (termasuk field `character_label`, `character_role`, `keep_audio`, `audio_subtitle`, `ambient_sfx_db`, `blur`).
+- `references/channel-persona.md` — **WAJIB DIBACA**: Standar v3.0 **Bang Vigor (Vigor Film)** (bahasa semi-formal storytelling ala *Mr.Babao*, sapaan `"bray"` hemat & ikonik, struktur 5 babak, TTS style prompt hangat & dalam, aman monetisasi YouTube).
+- `references/tone-guides.md` — Panduan gaya penceritaan & pemetaan **Multi-BGM 5 Mood** per genre film.
+- `references/output-template.md` — Template baku `naskah_alur_cerita.md` dan skema JSON v3.0 (`vo_script.json`, `bgm_map.json`, `clips_plan.json`).
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (`storyboards/sheet_XX.jpg`).
-- `scripts/generate_vo.py` — Generator VO Google AI Studio (`gemini-3.8-flash-tts`, auto-fallback `gemini-3.8-flash-lite-tts`, suara `id-id-podcaster-1`) dengan **penghapus suara napas (`highpass + agate`)**, **pemadat jeda rapat (`>0.20s → 0.14s`, jeda segmen `260ms`)**, **tempo `--speed 1.0`**, dan `--resume`.
-- `scripts/analyze_bgm_library.py` — Deteksi otomatis mood/tempo/vokal dari folder `BGM_YouTube_Audio_Library` tanpa perlu rename file, cache `bgm_catalog.json`.
-- `scripts/mix_vo_bgm.py` — Auto-mix VO + BGM (looping crossfade mulus, sidechain auto-ducking, `-14 LUFS`).
-- `scripts/render_recap_video.py` — Auto-editor & renderer 1080p 30fps v2 (`--shuffle-mode accent`, `--max-clip-sec 5.0`, lower-third nama karakter, mix audio dialog/SFX asli film + ducking otomatis, blur YouTube-safe, `--crop-bottom`, `--resume`, `--preset`, `clips_all.zip`, `thumbnails/`).
+- `scripts/generate_vo.py` — Generator VO v3.0 (`gemini-3.8-flash-tts` / fallback `gemini-3.8-flash-lite-tts`, `id-id-podcaster-1`, `--speed 1.0`, bebas napas, jeda padat `260ms`, `--resume`) yang otomatis menyusun `voice_over_full.mp3` **zero-drift PCM**, `vo_manifest.csv`, dan **`timeline_manifest.json`** (slot Cold Open, Title Card, Audio-Pivot, Pre-Outro & span Multi-BGM).
+- `scripts/analyze_bgm_library.py` — Deteksi otomatis mood/tempo/vokal dari folder `BGM_YouTube_Audio_Library` di Google Drive.
+- `scripts/mix_vo_bgm.py` — Auto-Mix v3.0 **Multi-BGM Dinamis & Audio-Pivot Engine** (otomatis pindah lagu antar babak + mute bersih pada Cold Open, Title Card & semua klip suara asli film; kalibrasi `-15.5 dB` / `-15.5 LUFS` ala Mr.Babao).
+- `scripts/render_recap_video.py` — Auto-Editor & Renderer v3.0 **Clean Cinema 24fps** (kronologis murni, durasi shot elastis, built-in `title_card` & `black_pause`, dual watermark, subtitle dialog gaya Netflix tanpa kotak hitam, blur YouTube-safe, `--crop-bottom`, `--cinema-bars`, `--resume`, `clips_all.zip`, `thumbnails/`).
 - `scripts/cut_clips.py` — Alternatif pemotong klip mentah cepat tanpa render penuh.
 
 ---
@@ -40,14 +45,13 @@ Skill ini memandu alur kerja profesional **2 FASE DENGAN GATE PERSETUJUAN WAJIB*
 
 ---
 
-## FASE 1 — ANALISIS FILM, NASKAH & VOICE-OVER (WAJIB STOP & REVIEW USER!)
+## FASE 1 — ANALISIS FILM, NASKAH 5 BABAK & VOICE-OVER (WAJIB STOP & REVIEW USER!)
 
 ### Tahap 1 — Ambil Film & Subtitle dari Google Drive
 1. Cek file film & folder asalnya di Drive (`gdrive readonly info` + `gdrive readonly ls`) untuk mencari `.srt`/`.ass`/`.vtt` pendamping.
 2. Unduh ke folder kerja scratch (misal `<scratch>/vigor_<slug_film>/movie.mp4`). Jangan pernah mengubah/menghapus file asli user.
 
 ### Tahap 2 — Ekstraksi Dialog & Storyboard Visual
-Jalankan `scripts/extract_movie_pack.py`:
 ```bash
 python3 "<SKILL_DIR>/scripts/extract_movie_pack.py" \
   --video "<WORK_DIR>/movie.mp4" \
@@ -58,97 +62,95 @@ python3 "<SKILL_DIR>/scripts/extract_movie_pack.py" \
 Gunakan `--sub` jika ada subtitle eksternal, atau `--transcribe` jika tidak ada subtitle sama sekali.
 
 ### Tahap 3 — "Menonton" Film Secara Utuh (Dialog + Storyboard)
-1. Baca seluruh `dialogue_chunks/` (atau audio chunks jika tanpa subtitle) dan inspeksi semua `storyboards/sheet_XX.jpg` via `view_file`.
-2. Catat khusus untuk kualitas v2.0:
-   - **Daftar Karakter Penting + Timestamp Kemunculan Pertama** (untuk `character_label` & `character_role` di Fase 2).
-   - **6–10 Momen Dialog / SFX Asli Film Paling Ikonik** (durasi 2–4 detik — teriakan, konflik panas, ledakan, dialog terkenal — beserta teks terjemahannya untuk `"keep_audio": true` & `"audio_subtitle"` di Fase 2!).
-   - **Cek Hardsub / Banner Iklan** di bagian bawah video sumber (jika ada, catat rasio `--crop-bottom`, misal `0.14`).
-   - **Audit Sensor YouTube-Safe** (darah/luka parah/vulgar/tenggelam → tandai `"blur"` di Fase 2).
+1. Baca seluruh `dialogue_chunks/` dan inspeksi semua `storyboards/sheet_XX.jpg` via `view_file`.
+2. Catat khusus untuk standar v3.0:
+   - **3–5 Shot Cold Open Terbaik** (`1.5–2.2s` + suara/SFX asli paling menegangkan).
+   - **8–14 Momen Audio-Pivot Bridge** (durasi `2.5–8.0s` — dialog ikonik, teriakan, ledakan, atau keheningan emosional beserta terjemahan Indonesia singkat untuk subtitle gaya Netflix — utamakan pada titik perpindahan suasana/BGM!).
+   - **5–8 Shot Hangat/Emosional untuk Ending Flashback Montage** (momen penting dari awal–tengah film yang relevan dengan pesan moral akhir).
+   - **Cek Hardsub / Banner Iklan** di bagian bawah film sumber (catat `--crop-bottom`, misal `0.14`).
+   - **Audit Sensor YouTube-Safe** (darah/luka parah/vulgar → tandai `"blur"` di Fase 2).
 
-### Tahap 4 — Susun Naskah Bang Vigor (`naskah_alur_cerita.md` & `vo_script.json`)
-**WAJIB ikuti `references/channel-persona.md` v2.0:**
-- **Sapaan 100% `"bray"`** — DILARANG ADA KATA `"bro"`! Validasi dengan skrip Python sebelum TTS!
-- **Opening (`01_hook`) SINGKAT:** 12–20 detik (**35–55 kata**) — langsung *hook* + transisi singkat Bang Vigor.
-- **Closing (`outro`) SINGKAT:** 15–22 detik (**40–60 kata**) — opini 1 kalimat + pertanyaan komentar + pamit cepat.
-- **Total Panjang Naskah (untuk film panjang):** **2.800–3.400 kata** (14–16 segmen) agar setelah dipercepat `1.07x` & dipadatkan jedanya, durasi final tetap **≥ 18 menit** (ideal 18–22 menit)!
-- **Sisipan Jeda Dialog Asli (Opsional Terencana):** Pada 5–8 transisi antar-segmen yang akan disisipi potongan suara percakapan asli film (2.5–4.0 detik), tandai `"dialogue_break_sec": 3.0` di `vo_script.json` (atau rencanakan klip `keep_audio` pada titik yang bersih dari narasi VO).
-- Nol kata buku kaku (`ialah`, `melainkan`, `alih-alih`, `tersebut`, dll.), nol kata pemicu dolar kuning YouTube, dan nol `<short pause>` berlebihan!
-- Sertakan 5 ide judul CTR tinggi, 3 konsep thumbnail, dan deskripsi SEO + Chapters.
+### Tahap 4 — Susun Naskah 5 Babak Semi-Formal (`naskah_alur_cerita.md` & `vo_script.json`)
+**WAJIB ikuti `references/channel-persona.md` v3.0:**
+- **Gaya bahasa:** Semi-formal storytelling hangat, rapi, kaya rasa, dan mengalir ala *Mr.Babao* (nol `lo/gue`, nol `"bro"`).
+- **Sapaan `"bray"` hemat & ikonik:** Hanya di Intro Bumper (`01_intro`) dan Closing Refleksi (`"Di sanalah film pun selesai. Pesannya apa bray?"` / pamit).
+- **Struktur Timeline di `vo_script.json`:**
+  - `cold_open_sec`: `8.5–10.5`
+  - `01_intro`: 40–65 kata, `bgm_mood: "intro_upbeat"`, `title_card_after_sec: 4.0`
+  - Badan cerita (`02_...` s.d. `14_...`): ~2.600–3.200 kata total agar durasi video final **≥ 18 menit** (ideal 19–22 menit); setiap segmen diberi `bgm_mood` sesuai emosi (`drama_piano`, `dark_suspense`, `action_epic`, dll.) dan `dialogue_break_sec: 3.0..8.0` pada titik-titik Audio-Pivot Bridge!
+  - `99_outro`: `pause_before_sec: 5.5` (layar hitam refleksi), `bgm_mood: "emotional_outro"`, 85–130 kata.
+- Validasi naskah dengan Python sebelum TTS: pastikan nol kata `"bro"` dan nol kata pemicu dolar kuning YouTube.
 
-### Tahap 5 — Generate Audio Voice-Over v2 (`generate_vo.py`) & CHECKPOINT PERSETUJUAN!
-Jalankan `generate_vo.py` dengan pengaturan v2.0 (bebas napas, jeda padat 260ms, tempo cepat natural `1.07x`):
-```bash
-python3 "<SKILL_DIR>/scripts/generate_vo.py" \
-  --script "<WORK_DIR>/output/vo_script.json" \
-  --out "<WORK_DIR>/output/vo" \
-  --model gemini-3.8-flash-tts \
-  --voice id-id-podcaster-1 \
-  --speed 1.0 \
-  --pause-ms 260 \
-  --delay 3.0 \
-  --resume
-```
-1. **Dengarkan sendiri sampel audio** (`01_hook.mp3`, 1 segmen tengah, dan `outro.mp3`) lewat `view_file` untuk memastikan:
-   - Tidak ada suara tarikan napas mengganggu.
-   - Jeda singkat & mengalir cepat, tempo pas.
-   - Tidak ada kata `"bro"`, opening & closing benar-benar ringkas.
-   - Durasi total `full_vo_duration_hms >= 00:18:00`.
-2. **Pilih & rekomendasikan 1–2 BGM** dari folder `BGM_YouTube_Audio_Library` (gunakan cache `bgm_catalog.json` atau `analyze_bgm_library.py`) dan buat draft `voice_over_with_bgm.mp3` bila membantu user mengecek rasa audio.
-3. **Upload draft Fase 1 ke Google Drive** (`naskah_alur_cerita.md`, `voice_over_full.mp3`, `vo_segments/`, `vo_manifest.csv`) + tampilkan artefak naskah.
-4. **🛑 WAJIB BERHENTI DI SINI!** Tanyakan ke Bang Vigor:
-   - Apakah naskah, sapaan `"bray"`, opening/closing, kecepatan VO, dan jedanya sudah pas?
-   - Jika ada yang ingin direvisi (perbaikan kalimat di segmen tertentu, atur `--speed`, ganti BGM), revisi dulu (`--resume` pada segmen yang diubah saja) sampai Bang Vigor bilang **"Oke, lanjut ke editing video!"**.
+### Tahap 5 — Generate Voice-Over & Draft Multi-BGM → CHECKPOINT PERSETUJUAN!
+1. Jalankan `generate_vo.py` v3.0:
+   ```bash
+   python3 "<SKILL_DIR>/scripts/generate_vo.py" \
+     --script "<WORK_DIR>/output/vo_script.json" \
+     --out "<WORK_DIR>/output/vo" \
+     --model gemini-3.8-flash-tts \
+     --voice id-id-podcaster-1 \
+     --speed 1.0 \
+     --pause-ms 260 \
+     --delay 3.0 \
+     --resume
+   ```
+2. **Dengarkan sendiri sampel audio** (`01_intro.mp3`, 1 segmen badan cerita, dan `99_outro.mp3`) via `view_file` untuk memastikan bebas napas, jeda pas, intonasi hangat mengalir, dan durasi total `>= 00:18:00`.
+3. **Susun `bgm_map.json` (5 Mood dari folder Drive `BGM_YouTube_Audio_Library`)** dan buat draft `voice_over_with_bgm.mp3` lewat `mix_vo_bgm.py` v3.0 agar Bang Vigor bisa langsung merasakan perpindahan musik antar babaknya:
+   ```bash
+   python3 "<SKILL_DIR>/scripts/mix_vo_bgm.py" \
+     --vo "<WORK_DIR>/output/vo/voice_over_full.mp3" \
+     --timeline "<WORK_DIR>/output/vo/timeline_manifest.json" \
+     --bgm-map "<WORK_DIR>/output/bgm_map.json" \
+     --out "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3"
+   ```
+4. **Upload draft Fase 1 ke Google Drive** (`naskah_alur_cerita.md`, `voice_over_full.mp3`, `voice_over_with_bgm.mp3`, `vo_segments/`, `vo_manifest.csv`, `timeline_manifest.json`) + tampilkan artefak naskah.
+5. **🛑 WAJIB BERHENTI DI SINI!** Tanyakan ke Bang Vigor apakah naskah, gaya bahasa, pemetaan Multi-BGM, dan audio VO sudah pas. Revisi dulu (`--resume` pada segmen yang berubah saja) sampai Bang Vigor menyetujui *"Lanjut editing!"*.
 
 ---
 
-## FASE 2 — EDITING & RENDER VIDEO 1080p PRO (HANYA SETELAH FASE 1 DISETUJUI!)
+## FASE 2 — CLEAN CINEMA 24FPS AUTO-EDIT (HANYA SETELAH FASE 1 DISETUJUI!)
 
-### Tahap 6 — Rancang `clips_plan.json` Presisi & Sinkron Narasi
-1. **Sinkronisasi Ketat Per Kalimat / Beat Narasi (`vo_cue`):**
-   - Cocokkan setiap potongan klip secara berurutan kronologis dengan apa yang sedang diucapkan Bang Vigor di segmen tersebut! **Narasi belum selesai membahas kejadian A, visual TIDAK boleh lompat ke kejadian B.**
-   - Durasi tiap klip: **3.0 – 5.0 detik (maksimal 5.0 detik!)**. Hitung jumlah klip tiap segmen dari `slot_duration_sec` di `vo_manifest.csv` (`jumlah_klip ≈ ceil(slot_duration_sec / 4.0)` agar setiap klip nyaman di rentang 3.5–4.8 detik, tidak pernah melampaui 5.0 detik).
-2. **Label Teks Nama Karakter (`character_label` & `character_role`):**
-   - Pada klip kemunculan pertama setiap tokoh utama/penting (minimal 4–8 tokoh per film), isi:
-     ```json
-     "character_label": "DICK BEST",
-     "character_role": "Pilot Pengebom Tukik AS"
-     ```
-3. **Sisipan Suara Percakapan / SFX Asli Film (Anti-Flat!):**
-   - Pasang **6–10 klip dialog/momen ikonik** dengan `"keep_audio": true` (dan `"audio_subtitle": "Terjemahan singkat Bahasa Indonesia"` jika film berbahasa asing) tepat pada jeda/slot dialog yang direncanakan!
-   - Pada klip aksi besar / ledakan / kejar-kejaran, tambahkan `"ambient_sfx_db": -22.0` agar suara atmosfer film tipis tetap terasa di bawah VO + BGM.
-4. **Sensor YouTube-Safe (`blur`) & `thumbnail_frames`:**
-   - Tandai `"blur": "gore"` / `"center"` / `"full"` / `"box:x,y,w,h"` pada semua frame sensitif.
-   - Pilih 3 `thumbnail_frames` dramatis bebas spoiler fatal & bebas teks/hardsub.
+### Tahap 6 — Rancang `clips_plan.json` v3.0 (Runtut Kronologis & Elastis)
+1. **Slot `__cold_open__`:** 3–5 klip cepat (`1.5–2.2s`, `"keep_audio": true`) + 1 klip `"type": "black_pause"` (`2.5s`).
+2. **Slot `01_intro`:** Klip pengantar film dengan `"fade_in": 0.5` di klip pertama.
+3. **Slot `__title_card__`:** 1 klip `"type": "title_card"`, `"text": "JUDUL FILM TAHUN"`.
+4. **Slot Badan Cerita (`02_...` dst.):**
+   - Klip pertama pasca Title Card diberi `"fade_in": 0.4`.
+   - Seluruh klip disusun **100% runtut kronologis mengikuti adegan film** (*Scene-Flow Compression*: potong bagian lambat di dalam adegan, biarkan durasi shot elastis `1.5s–10.0s` sesuai konteks — **NOL acak klip, NOL `zoompan` palsu**!).
+   - Setiap slot `<seg_id>__break` diisi 1–2 klip `"keep_audio": true` (suara asli film murni!) + `"audio_subtitle"` terjemahan Indonesia singkat (gaya Netflix bersih tanpa kotak hitam) bila ada dialog berbahasa asing.
+5. **Slot `99_outro__pre` & `99_outro`:**
+   - `99_outro__pre`: `"type": "black_pause"` (`5.5s`).
+   - `99_outro`: **Ending Flashback Montage** (6–10 klip momen hangat/emosional dari sepanjang film, durasi `2.5–4.5s`).
+6. **Sensor YouTube-Safe (`blur`) & 3 `thumbnail_frames` Full HD bersih.**
 
-### Tahap 7 — Auto-Mix BGM & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`)
-1. Pastikan `voice_over_with_bgm.mp3` sudah dimix dengan `scripts/mix_vo_bgm.py` (`--bgm-db -17.5`).
-2. Render video final dengan mode v2.0 (`--shuffle-mode accent`, `--max-clip-sec 5.0`, `--resume`):
-   ```bash
-   python3 "<SKILL_DIR>/scripts/render_recap_video.py" \
-     --video "<WORK_DIR>/movie.mp4" \
-     --plan "<WORK_DIR>/output/clips_plan.json" \
-     --audio "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
-     --vo-manifest "<WORK_DIR>/output/vo/vo_manifest.csv" \
-     --out "<WORK_DIR>/output/render" \
-     --width 1920 --height 1080 --fps 30 \
-     --shuffle-mode accent \
-     --max-clip-sec 5.0 \
-     --crop-bottom 0.0 \
-     --watermark "VIGOR FILM" \
-     --preset superfast \
-     --resume \
-     --workers 2
-   ```
-   *(Ganti `--crop-bottom 0.14` jika film sumber memiliki hardsub/banner iklan di bagian bawah.)*
-3. **QA Visual & Audio Wajib Sebelum Upload:**
-   - Inspeksi 3 frame hasil `VigorFilm_Final.mp4` (termasuk 1 frame dengan `character_label` dan 1 frame dialog `audio_subtitle`) + 3 thumbnail via `view_file`.
-   - Dengarkan cuplikan audio hasil mux (termasuk 1 transisi masuk ke klip dialog asli film) via `view_file` untuk memastikan ducking halus dan audio hidup!
+### Tahap 7 — Render Video Final Clean Cinema 1080p 24fps (`VigorFilm_Final.mp4`)
+```bash
+python3 "<SKILL_DIR>/scripts/render_recap_video.py" \
+  --video "<WORK_DIR>/movie.mp4" \
+  --plan "<WORK_DIR>/output/clips_plan.json" \
+  --audio "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
+  --timeline "<WORK_DIR>/output/vo/timeline_manifest.json" \
+  --out "<WORK_DIR>/output/render" \
+  --width 1920 --height 1080 --fps 24 \
+  --cinema-bars 21 \
+  --watermark "Vigor Film" \
+  --watermark-style dual \
+  --crop-bottom 0.0 \
+  --preset superfast \
+  --resume \
+  --workers 2
+```
+*(Ganti `--crop-bottom 0.14` jika film sumber memiliki hardsub/iklan bawaan di bagian bawah; ganti `--cinema-bars 0` untuk 16:9 penuh.)*
+
+**QA Visual & Audio Wajib Sebelum Upload:**
+- Inspeksi frame Cold Open, Title Card, 1 frame badan cerita, 1 frame subtitle dialog `keep_audio`, dan 3 thumbnail via `view_file` untuk memastikan dual watermark rapi, subtitle bersih tanpa kotak hitam, dan visual 100% bebas artefak.
+- Dengarkan cuplikan audio hasil mux di Cold Open → Intro → Title Card → Scene 1 dan di minimal 1 titik Audio-Pivot Bridge via `view_file` untuk memastikan perpindahan Multi-BGM & suara asli film mulus tanpa kliping!
 
 ### Tahap 8 — Upload Paket Lengkap ke Google Drive
 Upload ke folder `VigorFilm_<Judul_Film>` di Google Drive:
-- **`VigorFilm_Final.mp4`** (video jadi utuh 1080p Full HD)
+- **`VigorFilm_Final.mp4`** (1080p 24fps Clean Cinema)
 - `naskah_alur_cerita.md` (dengan Chapters presisi)
-- `voice_over_with_bgm.mp3`, `voice_over_full.mp3`, `vo_manifest.csv`, dan `vo_segments/`
+- `voice_over_with_bgm.mp3`, `voice_over_full.mp3`, `vo_manifest.csv`, `timeline_manifest.json`, `bgm_map.json`, dan `vo_segments/`
 - `clips_all.zip`, `clips_plan.json`, `clips_manifest.csv`, `render_summary.json`
 - `thumbnails/thumb_01..03.jpg`
 - Bookmark tautan folder Google Drive sebagai URL artifact `UserFacing: true`.

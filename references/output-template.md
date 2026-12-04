@@ -102,9 +102,15 @@ Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`
 ## 2. Skema `clips_plan.json`
 
 File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_clips.py`):
-- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen otomatis sinkron dengan durasi aktual audio VO di `vo_manifest.csv`.
+- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen otomatis sinkron dengan durasi aktual audio VO (`slot_duration_sec` di `vo_manifest.csv`).
 - `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` (aksi/klimaks/twist) | `"speedup"` (transisi) | `"steady"` | `"auto"`.
 - `flip`: `true` (horizontal mirror selektif — **hanya** untuk adegan tanpa teks penting di layar) atau `false`.
+- `blur` *(Sensor YouTube-Safe — diterapkan sebelum watermark)*:
+  - `"none"` (default — normal)
+  - `"gore"` — hitam-putih + blur ringan (untuk adegan darah / luka / kekerasan agar aman dari deteksi warna merah darah YouTube)
+  - `"center"` — blur pekat di area 55%×55% tengah layar (untuk objek sensitif di tengah frame)
+  - `"full"` — blur penuh seluruh layar (untuk adegan dewasa/vulgar/sangat sensitif)
+  - `"box:x,y,w,h"` — blur kotak presisi dalam rasio `0.0–1.0` (misal `"box:0.30,0.20,0.40,0.50"`)
 
 ```json
 {
@@ -136,6 +142,7 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
       "end": "00:45:13.5",
       "effect": "zoom_in",
       "flip": false,
+      "blur": "none",
       "description": "Tokoh utama membuka pintu ruangan rahasia",
       "vo_cue": "Bayangin ya bro, lo tiba-tiba bangun..."
     },
@@ -147,8 +154,9 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
       "end": "00:45:21.5",
       "effect": "slowmo",
       "flip": true,
-      "description": "Lampu ruangan berkedip dramatis (tanpa teks)",
-      "vo_cue": "dan di depan lo ada tombol merah..."
+      "blur": "gore",
+      "description": "Adegan luka berdarah (disensor hitam-putih + blur aman YouTube)",
+      "vo_cue": "dan ternyata ada luka parah di tangannya..."
     },
     {
       "id": "02_babak1_01",
@@ -158,6 +166,7 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
       "end": "00:03:09",
       "effect": "speedup",
       "flip": false,
+      "blur": "none",
       "description": "Kehidupan normal tokoh utama sebelum kejadian",
       "vo_cue": "Semuanya mulai tiga hari sebelumnya..."
     }
@@ -171,7 +180,9 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
 
 File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio Voice-Over lewat Google AI Studio (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`).
 
-> **Penting:** Gemini 3.8 TTS membaca field `text` secara verbatim (apa adanya). Jangan tulis instruksi seperti `[JEDA DRAMATIS]` di dalam `text`; pindahkan arahan emosi/gaya ke field `style`, dan gunakan tag vokal inline resmi seperti `<short pause>`, `<long pause>`, `<sigh>`, atau `<laugh>`.
+> **Penting:**
+> - Gemini 3.8 TTS membaca field `text` secara verbatim (apa adanya). Jangan tulis instruksi seperti `[JEDA DRAMATIS]` di dalam `text`; pindahkan arahan emosi/gaya ke field `style`.
+> - **Jeda VO Otomatis:** `generate_vo.py` otomatis memangkas *dead air* kepanjangan (>0.75s → 0.42s) di dalam tiap segmen dan menyesuaikan jeda antar segmen secara adaptif (`Hook`: 950ms, `Babak normal`: 600ms, `Klimaks/Twist`: 1100ms), atau bisa diisi manual via `"pause_after_ms"` per segmen.
 
 ```json
 {
@@ -183,6 +194,7 @@ File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio 
     {
       "id": "01_hook",
       "title": "Hook Pembuka",
+      "pause_after_ms": 950,
       "style": "natural conversational Indonesian male podcaster, relaxed steady pacing, clear confident storytelling, grounded and never theatrical",
       "text": "Bayangin ya bro, lo tiba-tiba bangun di ruangan besi terkunci, dan di depan lo ada tombol merah dengan hitungan mundur sepuluh menit. Nah, sebelum pada nebak yang aneh-aneh, bareng Bang Vigor di Vigor Film, duduk santai dulu bro, kita bedah ceritanya dari menit pertama."
     },

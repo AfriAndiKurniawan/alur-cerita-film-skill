@@ -73,11 +73,20 @@ Agar suara `id-id-podcaster-1` terdengar **100% seperti manusia beneran** (tidak
 
 ---
 
-## 5. Checklist Sebelum Finalisasi Naskah
+## 5. Aturan Bahasa Aman Monetisasi YouTube (Anti Dolar Kuning)
+
+Saat menceritakan adegan sensitif (kekerasan, luka, kematian, narkoba, dewasa), Bang Vigor **WAJIB** menggunakan eufemisme aman YouTube agar terhindar dari *limited ads* / dolar kuning:
+- Hindari kata kasar/grafis langsung (bunuh diri, pemerkosaan, mutilasi, gorok, bacok, darah muncrat, obat terlarang vulgar).
+- Gunakan bahasa penceritaan halus namun tetap jelas maknanya: *"mengakhiri hidupnya"*, *"tumbang"*, *"menghabisi"*, *"tewas di tempat"*, *"luka parah"*, *"barang terlarang"*, *"adegan dewasa"*.
+
+---
+
+## 6. Checklist Sebelum Finalisasi Naskah
 
 - [ ] Suara di `vo_script.json` menggunakan **`id-id-podcaster-1`** dengan `style` konsisten & anti-teatrikal.
-- [ ] Seluruh naskah memakai **100% bahasa lisan Indonesia natural** (nol kata buku kaku).
+- [ ] Seluruh naskah memakai **100% bahasa lisan Indonesia natural** (nol kata buku kaku) dan bebas kata pemicu dolar kuning YouTube.
 - [ ] 20 detik pertama langsung **Cold Open Hook** + kalimat transisi menyebut **Bang Vigor / Vigor Film** & sapaan **bro/bray** secara natural.
 - [ ] Ada **julukan singkat** untuk tokoh sampingan yang namanya ribet.
 - [ ] Ada **3–5 celetukan roasting ringan** (1 kalimat) + **2–3 observasi pengamat film tajam** (detail visual/psikologi).
 - [ ] Saat klimaks/ending, suasana berubah **tenang & serius** tanpa candaan.
+- [ ] Setiap adegan sensitif di storyboard (darah/gore, senjata tajam close-up, luka parah, vulgar, rokok/narkoba) sudah ditandai field `"blur"` (`"gore"`, `"center"`, `"full"`, atau `"box:x,y,w,h"`) di `clips_plan.json` (atau diganti ke frame reaksi wajah yang aman).

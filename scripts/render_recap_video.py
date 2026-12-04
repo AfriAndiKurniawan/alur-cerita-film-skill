@@ -137,12 +137,35 @@ def load_vo_segment_durations(manifest_csv: Path | None, pause_sec: float) -> di
         seg_id = (row.get("id") or "").strip()
         if not seg_id:
             continue
+        # Prioritaskan slot_duration_sec (sudah termasuk jeda adaptif per segmen dari generate_vo.py)
+        slot_val = (row.get("slot_duration_sec") or "").strip()
+        if slot_val:
+            durations[seg_id] = round(float(slot_val), 3)
+            continue
         dur = float(row.get("duration_sec") or 0.0)
-        # Tambahkan jeda antar segmen (kecuali segmen terakhir mendapat tail)
         if i < len(rows) - 1:
             dur += pause_sec
         durations[seg_id] = round(dur, 3)
     return durations
+
+
+def parse_blur_box(blur_mode: str) -> tuple[float, float, float, float] | None:
+    b = blur_mode.strip().lower()
+    if b == "center":
+        return (0.225, 0.225, 0.55, 0.55)
+    if b.startswith("box:"):
+        try:
+            parts = [float(p.strip()) for p in b[4:].split(",")]
+            if len(parts) == 4:
+                x, y, w, h = parts
+                x = max(0.0, min(0.95, x))
+                y = max(0.0, min(0.95, y))
+                w = max(0.05, min(1.0 - x, w))
+                h = max(0.05, min(1.0 - y, h))
+                return (x, y, w, h)
+        except ValueError:
+            return None
+    return None
 
 
 def render_single_clip(
@@ -156,6 +179,7 @@ def render_single_clip(
     fps: int,
     effect: str,
     flip: bool,
+    blur: str,
     color_grade: bool,
     watermark: str,
     font_path: str | None,
@@ -179,66 +203,74 @@ def render_single_clip(
     src_needed = max(0.4, min(src_needed, video_duration - start_sec))
 
     n_frames = max(1, int(round(target_dur * fps)))
+    blur_mode = (blur or "none").strip().lower()
+    region_box = parse_blur_box(blur_mode)
 
-    vf: list[str] = []
+    pre_blur_vf: list[str] = []
     # 1. Normalisasi penuh 16:9 tanpa black bars + 30fps konsisten
-    vf.append(f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}")
+    pre_blur_vf.append(f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}")
 
     if flip:
-        vf.append("hflip")
+        pre_blur_vf.append("hflip")
 
     # 2. Terapkan efek gerak / kecepatan
     if effect == "slowmo":
-        vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
-        vf.append(f"fps={fps}")
-        vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
+        pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
+        pre_blur_vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
     elif effect == "speedup":
-        vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
-        vf.append(f"fps={fps}")
-        vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
+        pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
+        pre_blur_vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
     elif effect == "zoom_in":
-        vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"fps={fps}")
         step = 0.10 / max(1, n_frames)
-        vf.append(
+        pre_blur_vf.append(
             f"zoompan=z='min(1.02+{step:.6f}*on,1.12)':d=1:"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}"
         )
     elif effect == "zoom_out":
-        vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"fps={fps}")
         step = 0.10 / max(1, n_frames)
-        vf.append(
+        pre_blur_vf.append(
             f"zoompan=z='max(1.12-{step:.6f}*on,1.02)':d=1:"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}"
         )
     else:  # steady
-        vf.append(f"fps={fps}")
-        vf.append(f"scale=iw*1.05:ih*1.05,crop={width}:{height}")
+        pre_blur_vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"scale=iw*1.05:ih*1.05,crop={width}:{height}")
 
     # 3. Color grading sinematik halus + vignette tipis
     if color_grade:
-        vf.append("eq=contrast=1.05:saturation=1.08:brightness=-0.01")
-        vf.append("vignette=PI/6")
+        pre_blur_vf.append("eq=contrast=1.05:saturation=1.08:brightness=-0.01")
+        pre_blur_vf.append("vignette=PI/6")
 
-    # 4. Watermark tipis (selalu SETELAH flip agar tulisan tidak terbalik)
+    # 4. Sensor YouTube-Safe (blur penuh atau gore hitam-putih + blur; region blur lewat filter_complex)
+    if blur_mode == "full":
+        pre_blur_vf.append("gblur=sigma=18")
+    elif blur_mode in ("gore", "bw_blur", "blood"):
+        pre_blur_vf.append("hue=s=0,gblur=sigma=10")
+
+    # 5. Tahap pasca-blur: Watermark (tetap tajam!) + trim presisi + transisi fade antar babak
+    post_blur_vf: list[str] = []
     if watermark and font_path:
         wm_esc = escape_drawtext(watermark)
         font_sz = max(18, int(round(height * 0.025)))
         margin_x = int(round(width * 0.02))
         margin_y = int(round(height * 0.03))
-        vf.append(
+        post_blur_vf.append(
             f"drawtext=fontfile={font_path}:text='{wm_esc}':"
             f"fontcolor=white@0.42:fontsize={font_sz}:"
             f"x=w-tw-{margin_x}:y={margin_y}:"
             f"shadowcolor=black@0.45:shadowx=2:shadowy=2"
         )
 
-    # 5. Trim persis ke target_dur + transisi fade antar babak bila diminta
-    vf.append(f"trim=duration={target_dur:.3f},setpts=PTS-STARTPTS")
+    post_blur_vf.append(f"trim=duration={target_dur:.3f},setpts=PTS-STARTPTS")
     if fade_in > 0.05:
-        vf.append(f"fade=t=in:st=0:d={fade_in:.2f}")
+        post_blur_vf.append(f"fade=t=in:st=0:d={fade_in:.2f}")
     if fade_out > 0.05 and target_dur > fade_out + 0.1:
         st_out = max(0.0, target_dur - fade_out)
-        vf.append(f"fade=t=out:st={st_out:.2f}:d={fade_out:.2f}")
+        post_blur_vf.append(f"fade=t=out:st={st_out:.2f}:d={fade_out:.2f}")
 
     cmd = [
         "ffmpeg",
@@ -251,29 +283,47 @@ def render_single_clip(
         f"{src_needed + 0.35:.3f}",
         "-i",
         str(video_path),
-        "-vf",
-        ",".join(vf),
-        "-t",
-        f"{target_dur:.3f}",
-        "-an",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
-        "-r",
-        str(fps),
-        "-video_track_timescale",
-        "30000",
-        "-map_metadata",
-        "-1",
-        "-movflags",
-        "+faststart",
-        str(out_path),
     ]
+
+    if region_box is not None:
+        rx, ry, rw, rh = region_box
+        cw = max(16, int(round(width * rw / 2)) * 2)
+        ch = max(16, int(round(height * rh / 2)) * 2)
+        cx = max(0, min(width - cw, int(round(width * rx / 2)) * 2))
+        cy = max(0, min(height - ch, int(round(height * ry / 2)) * 2))
+        fc = (
+            f"[0:v]{','.join(pre_blur_vf)},split[bg][fg];"
+            f"[fg]crop={cw}:{ch}:{cx}:{cy},boxblur=22:3[bl];"
+            f"[bg][bl]overlay={cx}:{cy},{','.join(post_blur_vf)}[vout]"
+        )
+        cmd.extend(["-filter_complex", fc, "-map", "[vout]"])
+    else:
+        cmd.extend(["-vf", ",".join(pre_blur_vf + post_blur_vf)])
+
+    cmd.extend(
+        [
+            "-t",
+            f"{target_dur:.3f}",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(fps),
+            "-video_track_timescale",
+            "30000",
+            "-map_metadata",
+            "-1",
+            "-movflags",
+            "+faststart",
+            str(out_path),
+        ]
+    )
     res = run_cmd(cmd, check=False)
     if res.returncode != 0:
         out_path.unlink(missing_ok=True)
@@ -424,6 +474,13 @@ def main() -> int:
         if eff == "auto" or eff not in ("zoom_in", "zoom_out", "slowmo", "speedup", "steady"):
             eff = AUTO_EFFECT_CYCLE[idx % len(AUTO_EFFECT_CYCLE)]
         flip = bool(c.get("flip", False))
+        raw_blur = c.get("blur")
+        if raw_blur is True:
+            blur_val = "full"
+        elif raw_blur is False or raw_blur is None:
+            blur_val = "none"
+        else:
+            blur_val = str(raw_blur).strip().lower() or "none"
         out_clip = clips_dir / f"{clip_id}.mp4"
         tasks.append(
             {
@@ -435,6 +492,7 @@ def main() -> int:
                 "target_dur": c["_target_dur"],
                 "effect": eff,
                 "flip": flip,
+                "blur": blur_val,
                 "fade_in": c.get("_fade_in", 0.0),
                 "fade_out": c.get("_fade_out", 0.0),
                 "description": c.get("description", ""),
@@ -458,6 +516,7 @@ def main() -> int:
                 args.fps,
                 t["effect"],
                 t["flip"],
+                t["blur"],
                 not args.no_grade,
                 args.watermark,
                 font_path,
@@ -474,11 +533,14 @@ def main() -> int:
     created_clips: list[Path] = []
     manifest_rows: list[dict[str, Any]] = []
     skipped: list[str] = []
+    blurred_count = 0
 
     for order in sorted(results_by_order.keys()):
         t, ok = results_by_order[order]
         if ok:
             created_clips.append(t["out_path"])
+            if t["blur"] != "none":
+                blurred_count += 1
             actual_dur = round(get_duration(t["out_path"]), 2)
             manifest_rows.append(
                 {
@@ -491,6 +553,7 @@ def main() -> int:
                     "duration_sec": actual_dur,
                     "effect": t["effect"],
                     "flip": t["flip"],
+                    "blur": t["blur"],
                     "description": t["description"],
                     "vo_cue": t["vo_cue"],
                 }
@@ -511,6 +574,7 @@ def main() -> int:
             "duration_sec",
             "effect",
             "flip",
+            "blur",
             "description",
             "vo_cue",
         ]
@@ -604,6 +668,7 @@ def main() -> int:
         "watermark": args.watermark or None,
         "color_grade": not args.no_grade,
         "clips_rendered": len(created_clips),
+        "blurred_clips": blurred_count,
         "clips_skipped": skipped,
         "thumbnails_created": thumbs_created,
         "manifest_csv": manifest_path.name,

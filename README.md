@@ -11,15 +11,15 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
 2. **Naskah Narasi Berkarakter — Vigor Film (Bang Vigor)**
    - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas **Bang Vigor** di **Vigor Film**: 100% bahasa lisan Indonesia anti-lebay, sapaan *bro/bray*, formula 3-in-1 *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, dan kontras tenang-serius saat klimaks).
    - Mendukung 4 mode sesuai genre (*Santai & Dramatis*, *Misterius & Menegangkan*, *Komedi & Roasting Ringan*, *Serius & Analitis*).
-3. **Audio Voice-Over Asli Indonesia (`id-id-podcaster-1`) + Auto-Mix Musik Latar BGM**
-   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia natural menggunakan **`gemini-3.8-flash-tts`** dengan suara pria penyiar Jakarta asli **`id-id-podcaster-1`** (stabil, konsisten, anti-teatrikal).
-   - Otomatis mengambil musik latar bebas hak cipta dari folder Google Drive **`BGM_YouTube_Audio_Library`** lalu mencampurnya via FFmpeg dengan **looping crossfade mulus**, **sidechain auto-ducking** (musik otomatis mengecil saat Bang Vigor bicara), dan normalisasi `-14 LUFS` standar YouTube (`voice_over_with_bgm.mp3`).
+3. **Audio Voice-Over Asli Indonesia (`id-id-podcaster-1`) + Auto-Jeda + Auto-Mix BGM**
+   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia natural menggunakan **`gemini-3.8-flash-tts`** (`id-id-podcaster-1`), otomatis memangkas *dead air* kepanjangan (>0.75s → 0.42s), dan menyesuaikan **jeda adaptif antar segmen** (`Hook` 950ms, `Babak normal` 600ms, `Klimaks/Twist` 1100ms).
+   - Otomatis mengambil musik latar bebas hak cipta dari folder Google Drive **`BGM_YouTube_Audio_Library`** lalu mencampurnya via FFmpeg dengan **looping crossfade mulus**, **sidechain auto-ducking**, dan normalisasi `-14 LUFS` standar YouTube (`voice_over_with_bgm.mp3`).
 4. **Paket Packaging YouTube**
    - 5 ide judul menarik & aman.
    - 3 konsep thumbnail beserta file gambar frame asli beresolusi penuh dari film.
    - Deskripsi SEO YouTube + daftar chapter + hashtag + catatan Fair Use.
-5. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`) + Upload ke Google Drive**
-   - Merender otomatis video jadi utuh **1080p Full HD (`1920×1080`, 30fps)** dengan klip cepat **3–4 detik** yang disinkronkan per segmen VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective horizontal flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark tipis **`VIGOR FILM`**, dan audio VO+BGM terpasang.
+5. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`) + Sensor Blur YouTube-Safe**
+   - Merender otomatis video jadi utuh **1080p Full HD (`1920×1080`, 30fps)** dengan klip cepat **3–4 detik** sinkron otomatis terhadap `slot_duration_sec` VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark **`VIGOR FILM`**, serta **sensor blur otomatis aman YouTube** (`gore` hitam-putih+blur untuk darah/luka, `center` blur tengah, `full` blur penuh, dan `box:x,y,w,h` presisi).
    - Sekaligus menyertakan **aset terpisah** (`clips_all.zip`, `voice_over_full.mp3`, `voice_over_with_bgm.mp3`, `vo_segments/`, `thumbnails/`, `clips_manifest.csv`) di Google Drive agar mudah dipoles lagi di CapCut jika diperlukan.
 
 ## 📁 Struktur Skill

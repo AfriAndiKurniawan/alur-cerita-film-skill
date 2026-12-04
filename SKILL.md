@@ -99,10 +99,11 @@ Output di `<WORK_DIR>/pack/`:
 2. **Inspeksi visual lewat `view_file`** pada setiap `storyboards/sheet_XX.jpg` untuk memahami:
    - Penampilan/ciri visual tokoh, ekspresi wajah, lokasi/latar, dan adegan aksi atau horor yang tidak terucap di dialog.
    - Momen paling sinematik/ikonik untuk kandidat **Thumbnail** (catat timestamp persisnya!).
+   - **Audit Sensor YouTube-Safe:** Catat semua timestamp yang mengandung adegan sensitif (darah/gore berlebihan, luka parah, senjata tajam menusuk, adegan dewasa/vulgar, rokok/narkoba close-up, tubuh tidak pantas) agar di `clips_plan.json` otomatis diberi `"blur"` (`"gore"`, `"center"`, `"full"`, atau `"box:x,y,w,h"`) atau diganti ke frame reaksi wajah yang aman!
 3. Jika ada adegan penting yang kurang jelas di grid (misal teks di layar, ekspresi kunci, atau twist akhir), jalankan ulang `extract_movie_pack.py --focus START-END --interval 4 --only-frames` lalu lihat frame tersebut dengan `view_file`.
 4. **Terapkan Ciri Khas Pembawaan Channel & Pilih Gaya (Tone):**
    - **WAJIB baca `references/channel-persona.md`** dan `references/tone-guides.md` sebelum menulis satu kalimat pun.
-   - Selalu pertahankan identitas 3-in-1 channel (*teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*), **Cold Open Hook + kalimat transisi khas**, **julukan singkat tokoh sampingan**, dan **kontras serius saat klimaks**.
+   - Selalu pertahankan identitas 3-in-1 channel (*teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*), **Cold Open Hook + kalimat transisi khas**, **julukan singkat tokoh sampingan**, **bahasa aman monetisasi YouTube**, dan **kontras serius saat klimaks**.
    - Jika user meminta gaya tertentu, ikuti. Jika user tidak menyebut gaya, **otomatis sesuaikan dengan genre film** (dan tulis gaya yang dipilih di bagian atas output agar user bisa meminta ganti bila mau):
      - Action / Sci-Fi / Petualangan / Drama Populer → **Santai, Seru & Dramatis**
      - Thriller / Horor / Misteri / Psychological → **Misterius & Menegangkan**
@@ -119,22 +120,22 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
    - **Ringkasan Proyek & Review Singkat**: judul film, durasi asli, target durasi video recap (~10–18 menit), gaya narasi yang dipakai, skor/kesan singkat.
    - **Paket Packaging YouTube**:
      - **5 Ide Judul Menarik** (memicu rasa penasaran tinggi tanpa clickbait bohong).
-     - **3 Konsep Thumbnail** (timestamp frame asli, teks singkat 2–4 kata, arahan ekspresi/warna).
+     - **3 Konsep Thumbnail** (timestamp frame asli yang aman YouTube, teks singkat 2–4 kata, arahan ekspresi/warna).
      - **Deskripsi SEO YouTube** (ringkasan bebas spoiler besar, daftar chapter estimasi, hashtag, dan catatan Fair Use).
    - **Naskah Narasi Siap Voice-Over**:
-     - Bahasa Indonesia mengalir sesuai **`references/channel-persona.md`** (alami diucapkan lisan, tidak kaku ala terjemahan mesin).
+     - Bahasa Indonesia mengalir sesuai **`references/channel-persona.md`** (alami diucapkan lisan, eufemisme aman monetisasi YouTube, tidak kaku ala terjemahan mesin).
      - Struktur: **Cold Open Hook + Transisi Khas (0–25 detik)** → **Babak 1** → **Babak 2** → **Babak 3 & Ending (mode serius/sinematik)** → **Penutup / Mini-Review & CTA**.
      - Setiap segmen mencantumkan:
        - Estimasi durasi baca VO (~145 kata/menit).
        - Petunjuk intonasi singkat (`[JEDA]`, `[TEGANG]`, `[NADA SANTAI]`).
        - Daftar **Timestamp Klip** spesifik (`[HH:MM:SS - HH:MM:SS]`).
-   - **Aturan Emas Pemotongan Klip (Anti-Monoton & Ramah Fair Use):**
+   - **Aturan Emas Pemotongan Klip & Sensor YouTube-Safe:**
      - Jaga durasi tiap potongan klip cepat dan dinamis (**3–4 detik per scene**, maksimal 5 detik) — pecah adegan panjang menjadi beberapa klip 3–4 detik yang saling menyambung agar visual terus bergerak mengikuti narasi Bang Vigor.
-     - Pastikan setiap klip di `clips_plan.json` memiliki `segment_id` yang cocok dengan `id` di `vo_script.json` (misal `"01_hook"`, `"02_babak1"`), serta variasi `effect` (`"zoom_in"`, `"zoom_out"`, `"slowmo"` khusus aksi/klimaks/twist, `"speedup"` untuk transisi, `"steady"`, atau `"auto"`) dan `"flip": true` hanya pada adegan yang **tidak menampilkan teks/tulisan penting di layar**.
+     - Pastikan setiap klip di `clips_plan.json` memiliki `segment_id` yang cocok dengan `id` di `vo_script.json` (misal `"01_hook"`, `"02_babak1"`), variasi `effect` (`"zoom_in"`, `"zoom_out"`, `"slowmo"`, `"speedup"`, `"steady"`, `"auto"`), `"flip": true` hanya pada adegan tanpa teks penting, dan **`"blur"`** wajib diisi pada setiap adegan sensitif (`"gore"` hitam-putih+blur untuk darah/luka, `"center"` untuk objek sensitif tengah, `"full"` untuk adegan vulgar/terlarang penuh, atau `"box:x,y,w,h"` untuk area presisi).
      - Pastikan setiap timestamp berada dalam rentang durasi asli film (`metadata.json`) dan benar-benar cocok dengan isi kalimat narasinya.
 
 2. **`clips_plan.json`** (skema lengkap ada di `references/output-template.md`):
-   - Berisi daftar terurut semua klip 3–4 detik (`segment_id`, `start`, `end`, `effect`, `flip`, `description`, `vo_cue`), plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
+   - Berisi daftar terurut semua klip 3–4 detik (`segment_id`, `start`, `end`, `effect`, `flip`, `blur`, `description`, `vo_cue`), plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh yang aman YouTube).
 
 3. **`vo_script.json`** (skema lengkap ada di `references/output-template.md`):
    - Berisi teks narasi bersih 100% bahasa lisan Indonesia siap baca per segmen (tanpa tag `[JEDA]` non-resmi; batasi `<short pause>` maksimal 1–2× per segmen, dan gunakan 1 `style` dasar yang konsisten & anti-teatrikal sesuai `references/channel-persona.md`).
@@ -155,6 +156,7 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
      --resume
    ```
    - Suara default permanen **Bang Vigor (Vigor Film)** adalah **`id-id-podcaster-1`** (pria penyiar Jakarta asli `id-ID`; bisa dioverride dengan `--voice` jika user meminta suara lain seperti `id-id-assistant-1`, `Fenrir`, `Charon`, atau custom `voice_...` ID).
+   - **Auto-Adjust Jeda VO:** Skrip otomatis memangkas *dead air* hening kepanjangan (>0.75s → 0.42s) di dalam setiap segmen, mengatur jeda adaptif antar segmen (`Hook`: 950ms, `Babak normal`: 600ms, `Klimaks/Twist`: 1100ms, atau sesuai `pause_after_ms`), dan mencatat `slot_duration_sec` presisi di `vo_manifest.csv` agar video selalu sinkron tanpa geser.
    - Output di `<WORK_DIR>/output/vo/`: `vo_segments/*.mp3`, `voice_over_full.mp3`, dan `vo_manifest.csv`.
 
 2. **Auto-Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**

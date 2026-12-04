@@ -250,20 +250,43 @@ def write_raw_audio(raw_bytes: bytes, mime: str, target_wav: Path) -> None:
     tmp_pcm.unlink(missing_ok=True)
 
 
+def compute_adaptive_pause_ms(seg: dict[str, Any], default_pause_ms: int, is_last: bool) -> int:
+    if is_last:
+        return 0
+    if "pause_after_ms" in seg and seg["pause_after_ms"] is not None:
+        return max(0, int(seg["pause_after_ms"]))
+    label = f"{seg.get('id', '')} {seg.get('title', '')}".lower()
+    if "hook" in label:
+        return 950
+    if any(k in label for k in ("klimaks", "twist", "climax", "ending")):
+        return 1100
+    return max(0, default_pause_ms)
+
+
 def clean_and_encode_segment(
     wav_parts: list[Path],
     out_mp3: Path,
     trim_tail_ms: int = 40,
     pause_between_parts_ms: int = 250,
+    tighten_silence: bool = True,
 ) -> None:
     cleaned_parts: list[Path] = []
     for idx, wp in enumerate(wav_parts):
         dur = get_audio_duration(wp)
         c_wav = wp.with_name(f"{wp.stem}_clean_{idx}.wav")
-        # Potong sangat halus di ujung akhir (~40ms) + fade-out 30ms agar bersih dari trailing static
+        # Potong sangat halus di ujung akhir (~40ms) agar bersih dari trailing static,
+        # lalu opsional padatkan jeda hening terlalu panjang (>0.75s -> 0.42s) agar ritme VO padat & natural.
         trim_sec = max(0.2, dur - (trim_tail_ms / 1000.0)) if dur > 0.5 else dur
-        fade_start = max(0.0, trim_sec - 0.03)
-        af = f"atrim=0:{trim_sec:.3f},afade=t=out:st={fade_start:.3f}:d=0.03"
+        af_chain = [f"atrim=0:{trim_sec:.3f}"]
+        if tighten_silence and dur > 1.2:
+            af_chain.append(
+                "silenceremove=start_periods=1:start_duration=0.04:start_silence=0.05:start_threshold=-42dB:"
+                "stop_periods=-1:stop_duration=0.75:stop_silence=0.42:stop_threshold=-42dB"
+            )
+            # Pangkas hening kosong berlebihan di ujung akhir segmen (reverse -> trim -> reverse)
+            af_chain.append(
+                "areverse,silenceremove=start_periods=1:start_duration=0.04:start_silence=0.06:start_threshold=-42dB,areverse"
+            )
         run_cmd(
             [
                 "ffmpeg",
@@ -273,7 +296,7 @@ def clean_and_encode_segment(
                 "-i",
                 str(wp),
                 "-af",
-                af,
+                ",".join(af_chain),
                 "-ar",
                 "24000",
                 "-ac",
@@ -281,6 +304,30 @@ def clean_and_encode_segment(
                 str(c_wav),
             ]
         )
+        # Tambah fade-out halus 30ms berdasarkan durasi aktual pasca-trim
+        c_dur = get_audio_duration(c_wav)
+        if c_dur > 0.2:
+            faded_wav = wp.with_name(f"{wp.stem}_fade_{idx}.wav")
+            fade_st = max(0.0, c_dur - 0.03)
+            run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(c_wav),
+                    "-af",
+                    f"afade=t=out:st={fade_st:.3f}:d=0.03",
+                    "-ar",
+                    "24000",
+                    "-ac",
+                    "1",
+                    str(faded_wav),
+                ]
+            )
+            c_wav.unlink(missing_ok=True)
+            c_wav = faded_wav
         cleaned_parts.append(c_wav)
 
     if len(cleaned_parts) == 1:
@@ -346,41 +393,44 @@ def clean_and_encode_segment(
         cp.unlink(missing_ok=True)
 
 
-def concat_full_vo(segment_mp3s: list[Path], out_full_mp3: Path, pause_ms: int = 600) -> None:
-    if not segment_mp3s:
+def concat_full_vo(segment_items: list[tuple[Path, int]], out_full_mp3: Path) -> None:
+    if not segment_items:
         return
-    if len(segment_mp3s) == 1:
-        shutil.copyfile(segment_mp3s[0], out_full_mp3)
+    if len(segment_items) == 1:
+        shutil.copyfile(segment_items[0][0], out_full_mp3)
         return
 
     tmp_dir = out_full_mp3.parent / "_tmp_concat"
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    sil_mp3 = tmp_dir / "silence.mp3"
-    run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            f"anullsrc=r=24000:cl=mono:d={pause_ms / 1000.0:.3f}",
-            "-c:a",
-            "libmp3lame",
-            "-b:a",
-            "192k",
-            str(sil_mp3),
-        ]
-    )
+    sil_cache: dict[int, Path] = {}
 
     concat_txt = tmp_dir / "list.txt"
     with concat_txt.open("w", encoding="utf-8") as f:
-        for i, seg in enumerate(segment_mp3s):
-            safe_p = str(seg).replace("'", "'\\''")
+        for i, (seg_path, pause_ms) in enumerate(segment_items):
+            safe_p = str(seg_path).replace("'", "'\\''")
             f.write(f"file '{safe_p}'\n")
-            if i < len(segment_mp3s) - 1:
-                f.write(f"file '{sil_mp3}'\n")
+            if i < len(segment_items) - 1 and pause_ms > 0:
+                if pause_ms not in sil_cache:
+                    sil_file = tmp_dir / f"sil_{pause_ms}ms.mp3"
+                    run_cmd(
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-v",
+                            "error",
+                            "-f",
+                            "lavfi",
+                            "-i",
+                            f"anullsrc=r=24000:cl=mono:d={pause_ms / 1000.0:.3f}",
+                            "-c:a",
+                            "libmp3lame",
+                            "-b:a",
+                            "192k",
+                            str(sil_file),
+                        ]
+                    )
+                    sil_cache[pause_ms] = sil_file
+                f.write(f"file '{sil_cache[pause_ms]}'\n")
 
     run_cmd(
         [
@@ -420,13 +470,18 @@ def main() -> int:
     parser.add_argument(
         "--voice",
         default=None,
-        help=f"Override suara (misal Charon, Kore, Puck, Fenrir, Aoede, atau custom voice_... ID). Default: {DEFAULT_VOICE}.",
+        help=f"Override suara (misal id-id-podcaster-1, id-id-assistant-1, Fenrir, Charon, atau custom voice_... ID). Default: {DEFAULT_VOICE}.",
     )
     parser.add_argument(
         "--pause-ms",
         type=int,
         default=600,
-        help="Jeda antar segmen pada voice_over_full.mp3 dalam milidetik. Default: 600.",
+        help="Jeda dasar antar segmen normal dalam ms (Hook/Klimaks otomatis adaptif lebih panjang). Default: 600.",
+    )
+    parser.add_argument(
+        "--no-tighten-silence",
+        action="store_true",
+        help="Nonaktifkan pemadatan otomatis jeda hening kepanjangan (>0.75s) di dalam segmen VO.",
     )
     parser.add_argument(
         "--delay",
@@ -466,7 +521,7 @@ def main() -> int:
     default_style = data.get("style") or TONE_STYLE_PRESETS.get(
         tone, TONE_STYLE_PRESETS["santai_dramatis"]
     )
-    segments = data.get("segments") or []
+    raw_segments = [s for s in (data.get("segments") or []) if str(s.get("text") or "").strip()]
 
     out_dir = Path(args.out).expanduser().resolve()
     seg_dir = out_dir / "vo_segments"
@@ -474,20 +529,18 @@ def main() -> int:
     seg_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    created_mp3s: list[Path] = []
+    created_items: list[tuple[Path, int]] = []
     manifest_rows: list[dict[str, Any]] = []
     cursor_sec = 0.0
-    pause_sec = args.pause_ms / 1000.0
 
-    for idx, seg in enumerate(segments, start=1):
+    for idx, seg in enumerate(raw_segments, start=1):
+        is_last = idx == len(raw_segments)
         seg_id = sanitize_filename(str(seg.get("id") or f"{idx:02d}_seg"))
         title = str(seg.get("title") or seg_id)
         text = str(seg.get("text") or "").strip()
         style = str(seg.get("style") or default_style).strip()
         seg_voice = str(seg.get("voice") or voice).strip()
-
-        if not text:
-            continue
+        pause_ms = compute_adaptive_pause_ms(seg, args.pause_ms, is_last=is_last)
 
         out_mp3 = seg_dir / f"{seg_id}.mp3"
         if args.resume and out_mp3.exists() and out_mp3.stat().st_size > 1000:
@@ -514,16 +567,22 @@ def main() -> int:
                 if args.delay > 0:
                     time.sleep(args.delay)
 
-            clean_and_encode_segment(wav_parts, out_mp3)
+            clean_and_encode_segment(
+                wav_parts,
+                out_mp3,
+                tighten_silence=not args.no_tighten_silence,
+            )
             for wp in wav_parts:
                 wp.unlink(missing_ok=True)
 
         dur = round(get_audio_duration(out_mp3), 2)
+        pause_sec = round(pause_ms / 1000.0, 2)
+        slot_dur = round(dur + pause_sec, 2)
         start_in_full = round(cursor_sec, 2)
         end_in_full = round(cursor_sec + dur, 2)
-        cursor_sec = end_in_full + pause_sec
+        cursor_sec = round(cursor_sec + slot_dur, 2)
 
-        created_mp3s.append(out_mp3)
+        created_items.append((out_mp3, pause_ms))
         manifest_rows.append(
             {
                 "order": idx,
@@ -532,6 +591,8 @@ def main() -> int:
                 "filename": out_mp3.name,
                 "voice": seg_voice,
                 "duration_sec": dur,
+                "pause_after_sec": pause_sec,
+                "slot_duration_sec": slot_dur,
                 "start_in_full_hms": format_ts(start_in_full),
                 "end_in_full_hms": format_ts(end_in_full),
                 "word_count": len(text.split()),
@@ -541,8 +602,8 @@ def main() -> int:
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
     full_mp3 = out_dir / "voice_over_full.mp3"
-    if created_mp3s:
-        concat_full_vo(created_mp3s, full_mp3, pause_ms=args.pause_ms)
+    if created_items:
+        concat_full_vo(created_items, full_mp3)
 
     manifest_path = out_dir / "vo_manifest.csv"
     with manifest_path.open("w", encoding="utf-8", newline="") as f:
@@ -553,6 +614,8 @@ def main() -> int:
             "filename",
             "voice",
             "duration_sec",
+            "pause_after_sec",
+            "slot_duration_sec",
             "start_in_full_hms",
             "end_in_full_hms",
             "word_count",
@@ -565,7 +628,8 @@ def main() -> int:
         "model": model,
         "voice": voice,
         "tone": tone,
-        "segments_generated": len(created_mp3s),
+        "tighten_silence": not args.no_tighten_silence,
+        "segments_generated": len(created_items),
         "full_vo_file": full_mp3.name if full_mp3.exists() else None,
         "full_vo_duration_hms": format_ts(get_audio_duration(full_mp3)) if full_mp3.exists() else "00:00:00",
         "manifest_csv": manifest_path.name,

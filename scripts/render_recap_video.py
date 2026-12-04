@@ -195,7 +195,13 @@ def render_single_clip(
     fade_in: float = 0.0,
     fade_out: float = 0.0,
     crop_bottom: float = 0.0,
+    preset: str = "superfast",
+    resume: bool = False,
 ) -> bool:
+    if resume and out_path.exists() and out_path.stat().st_size > 30000:
+        if get_duration(out_path) > 0.5:
+            return True
+
     # Hitung berapa detik footage sumber yang dibutuhkan sesuai efek kecepatan
     if effect == "slowmo":
         speed_factor = 0.75  # 0.75x speed -> butuh 0.75 * target_dur sumber
@@ -286,6 +292,7 @@ def render_single_clip(
         st_out = max(0.0, target_dur - fade_out)
         post_blur_vf.append(f"fade=t=out:st={st_out:.2f}:d={fade_out:.2f}")
 
+    tmp_path = out_path.with_name(f".{out_path.stem}.part.mp4")
     cmd = [
         "ffmpeg",
         "-y",
@@ -322,7 +329,7 @@ def render_single_clip(
             "-c:v",
             "libx264",
             "-preset",
-            "veryfast",
+            preset,
             "-crf",
             "20",
             "-pix_fmt",
@@ -335,14 +342,15 @@ def render_single_clip(
             "-1",
             "-movflags",
             "+faststart",
-            str(out_path),
+            str(tmp_path),
         ]
     )
     res = run_cmd(cmd, check=False)
-    if res.returncode != 0:
-        out_path.unlink(missing_ok=True)
+    if res.returncode != 0 or not tmp_path.exists() or tmp_path.stat().st_size == 0:
+        tmp_path.unlink(missing_ok=True)
         print(f"[ERROR] Gagal render klip {out_path.name}: {res.stderr.strip()}", file=sys.stderr)
         return False
+    tmp_path.replace(out_path)
     return out_path.exists() and out_path.stat().st_size > 0
 
 
@@ -553,6 +561,8 @@ def main() -> int:
         help="Potong rasio tinggi bagian bawah frame (misal 0.14) untuk menghapus hardsub / teks iklan bawaan sebelum scale 16:9.",
     )
     parser.add_argument("--final-name", default="VigorFilm_Final.mp4", help="Nama file video final. Default: VigorFilm_Final.mp4.")
+    parser.add_argument("--preset", default="superfast", help="Preset x264 FFmpeg (ultrafast/superfast/veryfast). Default: superfast.")
+    parser.add_argument("--resume", action="store_true", help="Lewati klip dan thumbnail yang sudah valid ter-render sebelumnya.")
     parser.add_argument("--workers", type=int, default=2, help="Jumlah worker paralel FFmpeg (default: 2 agar stabil di 1080p).")
     args = parser.parse_args()
 
@@ -594,6 +604,9 @@ def main() -> int:
         ts = min(max(0.0, parse_ts(tf.get("timestamp", "00:00:00"))), max(0.0, video_duration - 0.5))
         fname = tf.get("filename") or f"thumb_{idx:02d}.jpg"
         out_thumb = thumbs_dir / Path(fname).name
+        if args.resume and out_thumb.exists() and out_thumb.stat().st_size > 10000:
+            thumbs_created.append(out_thumb.name)
+            continue
         if extract_thumbnail(
             video_path,
             ts,
@@ -677,6 +690,8 @@ def main() -> int:
                 t["fade_in"],
                 t["fade_out"],
                 args.crop_bottom,
+                args.preset,
+                args.resume,
             ): t
             for t in tasks
         }

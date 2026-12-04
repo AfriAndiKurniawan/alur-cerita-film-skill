@@ -8,12 +8,12 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
    - Mengambil film & subtitle pendamping langsung dari **Google Drive** (`gdrive`).
    - Otomatis mengekstrak subtitle tertanam (`.mkv`/`.mp4`) atau file `.srt`/`.ass`/`.vtt` eksternal, dengan fallback transkripsi otomatis via `faster-whisper`.
    - Mengekstrak lembar **Storyboard Visual** (grid contact sheet 4×4 dengan label timestamp tajam) menggunakan *fast input seeking* FFmpeg sehingga agen AI benar-benar melihat adegan visual & ekspresi tokoh.
-2. **Naskah Narasi Berkarakter + 4 Gaya Penceritaan**
-   - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas: *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *observasi pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, dan kontras serius saat klimaks).
+2. **Naskah Narasi Berkarakter — Vigor Film (Bang Vigor)**
+   - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas **Bang Vigor** di **Vigor Film**: 100% bahasa lisan Indonesia anti-lebay, sapaan *bro/bray*, formula 3-in-1 *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, dan kontras tenang-serius saat klimaks).
    - Mendukung 4 mode sesuai genre (*Santai & Dramatis*, *Misterius & Menegangkan*, *Komedi & Roasting Ringan*, *Serius & Analitis*).
-3. **Audio Voice-Over Otomatis (`Fenrir`) + Auto-Mix Musik Latar BGM**
-   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia menggunakan **`gemini-3.8-flash-tts`** dengan suara pria default **`Fenrir`** (bisa diganti sesuai permintaan).
-   - Otomatis mengambil musik latar bebas hak cipta dari folder Google Drive **`BGM_YouTube_Audio_Library`** lalu mencampurnya via FFmpeg dengan **looping crossfade mulus**, **sidechain auto-ducking** (musik otomatis mengecil saat narator bicara), dan normalisasi `-14 LUFS` standar YouTube (`voice_over_with_bgm.mp3`).
+3. **Audio Voice-Over Asli Indonesia (`id-id-podcaster-1`) + Auto-Mix Musik Latar BGM**
+   - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia natural menggunakan **`gemini-3.8-flash-tts`** dengan suara pria penyiar Jakarta asli **`id-id-podcaster-1`** (stabil, konsisten, anti-teatrikal).
+   - Otomatis mengambil musik latar bebas hak cipta dari folder Google Drive **`BGM_YouTube_Audio_Library`** lalu mencampurnya via FFmpeg dengan **looping crossfade mulus**, **sidechain auto-ducking** (musik otomatis mengecil saat Bang Vigor bicara), dan normalisasi `-14 LUFS` standar YouTube (`voice_over_with_bgm.mp3`).
 4. **Paket Packaging YouTube**
    - 5 ide judul menarik & aman.
    - 3 konsep thumbnail beserta file gambar frame asli beresolusi penuh dari film.
@@ -29,7 +29,7 @@ alur-cerita-film-skill/
 ├── SKILL.md                        # Instruksi utama skill & alur kerja 6 tahap
 ├── README.md                       # Dokumentasi proyek
 ├── references/
-│   ├── channel-persona.md          # Ciri khas pembawaan narasi channel & profil suara Fenrir
+│   ├── channel-persona.md          # Ciri khas pembawaan Vigor Film (Bang Vigor) & suara id-id-podcaster-1
 │   ├── tone-guides.md              # Panduan 4 gaya narasi VO & checklist penulisan
 │   └── output-template.md          # Template naskah YouTube, vo_script.json & clips_plan.json
 └── scripts/

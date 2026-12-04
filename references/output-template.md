@@ -157,19 +157,19 @@ File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio 
 {
   "movie_title": "Judul Film",
   "model": "gemini-3.8-flash-tts",
-  "voice": "Fenrir",
+  "voice": "id-id-podcaster-1",
   "tone": "santai_dramatis",
   "segments": [
     {
       "id": "01_hook",
       "title": "Hook Pembuka",
-      "style": "Energetic, curious, dramatic Indonesian YouTube movie storyteller, punchy engaging pacing, builds strong intrigue",
-      "text": "Bayangkan kamu terbangun di tengah ruangan besi terkunci, <short pause> dan di depanmu ada tombol merah dengan hitungan mundur sepuluh menit. Pertanyaannya, gimana ceritanya orang biasa bisa terjebak sampai sejauh ini? Duduk santai, kita bedah dari menit pertama."
+      "style": "natural conversational Indonesian male podcaster, relaxed steady pacing, clear confident storytelling, grounded and never theatrical",
+      "text": "Bayangin ya bro, lo tiba-tiba bangun di ruangan besi terkunci, dan di depan lo ada tombol merah dengan hitungan mundur sepuluh menit. Nah, sebelum pada nebak yang aneh-aneh, bareng Bang Vigor di Vigor Film, duduk santai dulu bro, kita bedah ceritanya dari menit pertama."
     },
     {
       "id": "02_babak1",
       "title": "Babak 1 - Awal Cerita",
-      "text": "Semua bermula tiga hari sebelumnya, saat Bima menjalani hari biasanya di bengkel kecil pinggir kota..."
+      "text": "Semuanya mulai tiga hari sebelumnya, pas Bima masih kerja santai di bengkel kecil pinggir kota..."
     }
   ]
 }

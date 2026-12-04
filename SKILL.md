@@ -7,18 +7,18 @@ description: "Menganalisis film panjang (hingga 2+ jam) dari Google Drive atau f
 
 Skill ini memandu alur kerja lengkap untuk mengubah file film berdurasi panjang (termasuk film 2+ jam di Google Drive atau lokal) menjadi paket produksi konten **YouTube Alur Cerita Film** siap pakai:
 
-1. **Naskah Narasi Siap Voice-Over (VO)** lengkap dari Cold Open Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup, dengan **ciri khas pembawaan channel** (`references/channel-persona.md`) dan **timestamp klip** di setiap segmen.
-2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS, suara default `Fenrir`)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`), plus **auto-mix musik latar (BGM)** dari folder Google Drive `BGM_YouTube_Audio_Library` dengan *auto-ducking* (`voice_over_with_bgm.mp3`).
+1. **Naskah Narasi Siap Voice-Over (VO)** bergaya **Bang Vigor — Vigor Film** lengkap dari Cold Open Hook → Babak 1 → Babak 2 → Babak 3/Ending → Penutup (`references/channel-persona.md`), menggunakan 100% bahasa lisan Indonesia natural dan **timestamp klip** di setiap segmen.
+2. **Audio Voice-Over Otomatis (Google AI Studio — Gemini 3.8 TTS, suara default `id-id-podcaster-1`)** per segmen (`01_hook.mp3`, dst.) + 1 file utuh (`voice_over_full.mp3`), plus **auto-mix musik latar (BGM)** dari folder Google Drive `BGM_YouTube_Audio_Library` dengan *auto-ducking* (`voice_over_with_bgm.mp3`).
 3. **Paket Packaging YouTube**: 5 ide judul menarik, 3 konsep thumbnail (+ gambar frame asli dari film), dan deskripsi SEO.
 4. **Auto-Potong Klip Pendek (`ffmpeg`)** terurut per segmen naskah, siap drag-and-drop ke CapCut / Premiere Pro, dan di-upload kembali ke Google Drive.
 
 ## Resource Bundled
 
-- `references/channel-persona.md` — **WAJIB DIBACA**: Ciri khas pembawaan narasi channel (suara `Fenrir`, formula 3-in-1 teman nongkrong + roasting ringan + pengamat film tajam, Cold Open Hook, julukan tokoh, celetukan 1 kalimat, dan mode serius saat klimaks).
+- `references/channel-persona.md` — **WAJIB DIBACA**: Ciri khas pembawaan **Vigor Film (Bang Vigor)** (suara asli Indonesia `id-id-podcaster-1`, 100% bahasa lisan anti-lebay, formula 3-in-1 teman nongkrong + roasting ringan + pengamat film tajam, Cold Open Hook, sapaan bro/bray, julukan tokoh, celetukan 1 kalimat, dan mode tenang-serius saat klimaks).
 - `references/tone-guides.md` — Panduan 4 gaya penceritaan sesuai genre (Santai & Dramatis, Misterius & Menegangkan, Komedi & Roasting Ringan, Serius & Analitis).
 - `references/output-template.md` — Template baku untuk naskah akhir, tabel timestamp, `vo_script.json`, dan skema `clips_plan.json`.
 - `scripts/extract_movie_pack.py` — Ekstraksi metadata, subtitle/transkrip bertimestamp, dan lembar storyboard visual (contact sheet) dari video panjang.
-- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `Fenrir`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
+- `scripts/generate_vo.py` — Generator audio Voice-Over otomatis lewat Google AI Studio (`gemini-3.8-flash-tts`, default suara `id-id-podcaster-1`) dengan pemecah kalimat panjang, retry rate-limit, normalisasi loudness, dan `vo_manifest.csv`.
 - `scripts/mix_vo_bgm.py` — Auto-mix Voice-Over + musik latar BGM (YouTube Audio Library) dengan looping crossfade mulus, sidechain auto-ducking, dan normalisasi `-14 LUFS` standar YouTube.
 - `scripts/cut_clips.py` — Auto-cut klip pendek per adegan dari `clips_plan.json` dengan opsi mute audio & mode transformasi ringan.
 
@@ -135,11 +135,11 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
    - Berisi daftar terurut semua klip yang dirujuk dalam naskah, plus daftar `thumbnail_frames` (timestamp 3 kandidat frame thumbnail beresolusi penuh).
 
 3. **`vo_script.json`** (skema lengkap ada di `references/output-template.md`):
-   - Berisi teks narasi bersih siap baca per segmen (tanpa tag `[JEDA]` non-resmi; ganti dengan tag resmi Gemini 3.8 TTS seperti `<short pause>`, `<sigh>`, `<laugh>` dan pindahkan arahan emosi ke field `style` khusus `Fenrir` sesuai `references/channel-persona.md`).
+   - Berisi teks narasi bersih 100% bahasa lisan Indonesia siap baca per segmen (tanpa tag `[JEDA]` non-resmi; batasi `<short pause>` maksimal 1–2× per segmen, dan gunakan 1 `style` dasar yang konsisten & anti-teatrikal sesuai `references/channel-persona.md`).
 
 ---
 
-### Tahap 5 — Generate Audio Voice-Over (`Fenrir`) & Auto-Mix Musik Latar (BGM)
+### Tahap 5 — Generate Audio Voice-Over (`id-id-podcaster-1`) & Auto-Mix Musik Latar (BGM)
 
 1. **Generate Voice-Over via Google AI Studio (`gemini-3.8-flash-tts`):**
    Jika `GEMINI_TTS_API_KEY` tersedia (dan user tidak menolak pembuatan VO):
@@ -148,11 +148,11 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
      --script "<WORK_DIR>/output/vo_script.json" \
      --out "<WORK_DIR>/output/vo" \
      --model gemini-3.8-flash-tts \
-     --voice Fenrir \
+     --voice id-id-podcaster-1 \
      --delay 2.0 \
      --resume
    ```
-   - Suara default permanen channel adalah **`Fenrir`** (bisa dioverride dengan `--voice` jika user meminta suara lain seperti `Charon`, `Orus`, `Puck`, `Kore`, atau custom `voice_...` ID).
+   - Suara default permanen **Bang Vigor (Vigor Film)** adalah **`id-id-podcaster-1`** (pria penyiar Jakarta asli `id-ID`; bisa dioverride dengan `--voice` jika user meminta suara lain seperti `id-id-assistant-1`, `Fenrir`, `Charon`, atau custom `voice_...` ID).
    - Output di `<WORK_DIR>/output/vo/`: `vo_segments/*.mp3`, `voice_over_full.mp3`, dan `vo_manifest.csv`.
 
 2. **Auto-Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**
@@ -169,7 +169,7 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
        --out "<WORK_DIR>/output/vo/voice_over_with_bgm.mp3" \
        --bgm-db -17.0
      ```
-   - Hasilnya adalah **`voice_over_with_bgm.mp3`** (sudah looping mulus, *sidechain auto-ducking* otomatis mengecil saat `Fenrir` bicara, dan normalisasi `-14 LUFS` standar YouTube). Jika folder BGM masih kosong, beri tahu user singkat agar bisa meng-upload lagu YouTube Audio Library ke folder tersebut.
+   - Hasilnya adalah **`voice_over_with_bgm.mp3`** (sudah looping mulus, *sidechain auto-ducking* otomatis mengecil saat Bang Vigor bicara, dan normalisasi `-14 LUFS` standar YouTube). Jika folder BGM masih kosong, beri tahu user singkat agar bisa meng-upload lagu YouTube Audio Library ke folder tersebut.
 
 ---
 

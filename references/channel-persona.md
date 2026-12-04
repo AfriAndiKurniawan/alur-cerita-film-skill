@@ -83,6 +83,7 @@ Saat menceritakan adegan sensitif (kekerasan, luka, kematian, narkoba, dewasa), 
 
 ## 6. Checklist Sebelum Finalisasi Naskah
 
+- [ ] **Durasi minimum terpenuhi:** Naskah minimal **2.500–3.200 kata** (12–16 segmen mendetail) sehingga audio VO final **tidak kurang dari 18 menit** (untuk film panjang).
 - [ ] Suara di `vo_script.json` menggunakan **`id-id-podcaster-1`** dengan `style` konsisten & anti-teatrikal.
 - [ ] Seluruh naskah memakai **100% bahasa lisan Indonesia natural** (nol kata buku kaku) dan bebas kata pemicu dolar kuning YouTube.
 - [ ] 20 detik pertama langsung **Cold Open Hook** + kalimat transisi menyebut **Bang Vigor / Vigor Film** & sapaan **bro/bray** secara natural.

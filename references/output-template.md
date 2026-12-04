@@ -12,7 +12,7 @@ Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`
 ## 1. Info Film & Strategi Konten
 - **Judul Film:** ...
 - **Durasi Film Asli:** `HH:MM:SS`
-- **Target Durasi Video Recap:** ~XX menit (estimasi total ~X.XXX kata VO)
+- **Target Durasi Video Recap:** **Minimal 18 menit** (ideal 18–24 menit | estimasi total **2.500–3.200 kata VO** dalam 12–16 segmen)
 - **Genre:** ...
 - **Gaya Narasi (Tone):** [Santai, Seru & Dramatis / Misterius & Menegangkan / Komedi & Roasting Ringan / Serius, Rapi & Analitis]
 - **Kesan / Review Singkat:** 2–3 kalimat penilaian jujur tentang kekuatan & daya tarik utama film ini.

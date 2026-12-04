@@ -118,21 +118,27 @@ Output di `<WORK_DIR>/pack/`:
 Baca `references/channel-persona.md` dan `references/output-template.md`, lalu susun tiga file utama di `<WORK_DIR>/output/`:
 
 1. **`naskah_alur_cerita.md`** (juga sajikan sebagai artifact markdown yang rapi untuk user):
-   - **Ringkasan Proyek & Review Singkat**: judul film, durasi asli, target durasi video recap (~10–18 menit), gaya narasi yang dipakai, skor/kesan singkat.
+   - **Ringkasan Proyek & Review Singkat**: judul film, durasi asli, **target durasi WAJIB minimal 18 menit (ideal 18–24 menit, ≥ 2.500–3.200 kata VO)**, gaya narasi yang dipakai, skor/kesan singkat.
    - **Paket Packaging YouTube**:
      - **5 Ide Judul Menarik** (memicu rasa penasaran tinggi tanpa clickbait bohong).
      - **3 Konsep Thumbnail** (timestamp frame asli yang aman YouTube, teks singkat 2–4 kata, arahan ekspresi/warna).
      - **Deskripsi SEO YouTube** (ringkasan bebas spoiler besar, daftar chapter estimasi, hashtag, dan catatan Fair Use).
-   - **Naskah Narasi Siap Voice-Over**:
+   - **Naskah Narasi Siap Voice-Over (WAJIB ≥ 18 Menit | Minimal 2.500 Kata):**
      - Bahasa Indonesia mengalir sesuai **`references/channel-persona.md`** (alami diucapkan lisan, eufemisme aman monetisasi YouTube, tidak kaku ala terjemahan mesin).
-     - Struktur: **Cold Open Hook + Transisi Khas (0–25 detik)** → **Babak 1** → **Babak 2** → **Babak 3 & Ending (mode serius/sinematik)** → **Penutup / Mini-Review & CTA**.
+     - **Struktur Mendalam (12–16 Segmen agar mencapai ≥ 18 menit tanpa bertele-tele):**
+       - `01_hook` — Cold Open Hook + Kalimat Transisi Khas Bang Vigor (~25–35 detik | ~60–80 kata)
+       - `02_babak1_a` s/d `04_babak1_c` — Pengenalan tokoh, dunia cerita, & pemicu konflik secara mendetail (~4–5 menit | ~600–700 kata)
+       - `05_babak2_a` s/d `10_babak2_f` — Eskalasi cerita, sub-konflik, detail penting, observasi pengamat film tajam, & celetukan roasting ringan (~8–10 menit | ~1.150–1.400 kata)
+       - `11_klimaks_a` s/d `13_ending` — Klimaks, pengungkapan *plot twist*, & resolusi tuntas dalam mode tenang-serius (~4–5 menit | ~550–700 kata)
+       - `14_outro` — Penutup, mini-review jujur Bang Vigor & pertanyaan pancing komentar (~40–60 detik | ~100–140 kata)
+     - **Validasi Kata Sebelum TTS:** Hitung total kata di `vo_script.json`. Jika masih `< 2.500 kata` (untuk film panjang ≥ 60 menit), **WAJIB perdalam detail adegan** sebelum menjalankan `generate_vo.py` agar durasi final tidak kurang dari **18 menit**!
      - Setiap segmen mencantumkan:
-       - Estimasi durasi baca VO (~145 kata/menit).
+       - Estimasi durasi baca VO (~140 kata/menit).
        - Petunjuk intonasi singkat (`[JEDA]`, `[TEGANG]`, `[NADA SANTAI]`).
        - Daftar **Timestamp Klip** spesifik (`[HH:MM:SS - HH:MM:SS]`).
    - **Aturan Emas Pemotongan Klip & Sensor YouTube-Safe:**
-     - Jaga durasi tiap potongan klip cepat dan dinamis (**3–4 detik per scene**, maksimal 5 detik) — pecah adegan panjang menjadi beberapa klip 3–4 detik yang saling menyambung agar visual terus bergerak mengikuti narasi Bang Vigor.
-     - Pastikan setiap klip di `clips_plan.json` memiliki `segment_id` yang cocok dengan `id` di `vo_script.json` (misal `"01_hook"`, `"02_babak1"`), variasi `effect` (`"zoom_in"`, `"zoom_out"`, `"slowmo"`, `"speedup"`, `"steady"`, `"auto"`), `"flip": true` hanya pada adegan tanpa teks penting, dan **`"blur"`** wajib diisi pada setiap adegan sensitif (`"gore"` hitam-putih+blur untuk darah/luka, `"center"` untuk objek sensitif tengah, `"full"` untuk adegan vulgar/terlarang penuh, atau `"box:x,y,w,h"` untuk area presisi).
+     - Jaga durasi tiap potongan klip cepat dan dinamis (**3–4 detik per scene**, maksimal 5 detik) — untuk video 18–22 menit siapkan sekitar **~280–360 klip** berurutan kronologis agar visual terus bergerak dinamis mengikuti narasi Bang Vigor.
+     - Pastikan setiap klip di `clips_plan.json` memiliki `segment_id` yang cocok dengan `id` di `vo_script.json` (misal `"01_hook"`, `"02_babak1_a"`), variasi `effect` (`"zoom_in"`, `"zoom_out"`, `"slowmo"`, `"speedup"`, `"steady"`, `"auto"`), `"flip": true` hanya pada adegan tanpa teks penting, dan **`"blur"`** wajib diisi pada setiap adegan sensitif (`"gore"` hitam-putih+blur untuk darah/luka, `"center"` untuk objek sensitif tengah, `"full"` untuk adegan vulgar/terlarang penuh, atau `"box:x,y,w,h"` untuk area presisi).
      - Pastikan setiap timestamp berada dalam rentang durasi asli film (`metadata.json`) dan benar-benar cocok dengan isi kalimat narasinya.
 
 2. **`clips_plan.json`** (skema lengkap ada di `references/output-template.md`):
@@ -158,6 +164,7 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
    ```
    - Suara default permanen **Bang Vigor (Vigor Film)** adalah **`id-id-podcaster-1`** (pria penyiar Jakarta asli `id-ID`; bisa dioverride dengan `--voice` jika user meminta suara lain seperti `id-id-assistant-1`, `Fenrir`, `Charon`, atau custom `voice_...` ID).
    - **Auto-Adjust Jeda VO:** Skrip otomatis memangkas *dead air* hening kepanjangan (>0.75s → 0.42s) di dalam setiap segmen, mengatur jeda adaptif antar segmen (`Hook`: 950ms, `Babak normal`: 600ms, `Klimaks/Twist`: 1100ms, atau sesuai `pause_after_ms`), dan mencatat `slot_duration_sec` presisi di `vo_manifest.csv` agar video selalu sinkron tanpa geser.
+   - **Cek Syarat Durasi Minimum (≥ 18:00):** Periksa `full_vo_duration_hms` dari output `generate_vo.py`. Jika durasi masih `< 18:00` (untuk film panjang), tambahkan/perluas segmen yang masih terlalu ringkas lalu jalankan ulang dengan `--resume` sampai durasi final mencapai **≥ 18 menit** sebelum lanjut ke Tahap 6!
    - Output di `<WORK_DIR>/output/vo/`: `vo_segments/*.mp3`, `voice_over_full.mp3`, dan `vo_manifest.csv`.
 
 2. **Auto-Deteksi Mood & Mix Musik Latar (BGM) dari Google Drive (`BGM_YouTube_Audio_Library`):**

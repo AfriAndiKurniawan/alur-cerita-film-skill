@@ -8,8 +8,9 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
    - Mengambil film & subtitle pendamping langsung dari **Google Drive** (`gdrive`).
    - Otomatis mengekstrak subtitle tertanam (`.mkv`/`.mp4`) atau file `.srt`/`.ass`/`.vtt` eksternal, dengan fallback transkripsi otomatis via `faster-whisper`.
    - Mengekstrak lembar **Storyboard Visual** (grid contact sheet 4×4 dengan label timestamp tajam) menggunakan *fast input seeking* FFmpeg sehingga agen AI benar-benar melihat adegan visual & ekspresi tokoh.
-2. **Naskah Narasi Berkarakter — Vigor Film (Bang Vigor)**
-   - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas **Bang Vigor** di **Vigor Film**: 100% bahasa lisan Indonesia anti-lebay, sapaan *bro/bray*, formula 3-in-1 *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, dan kontras tenang-serius saat klimaks).
+2. **Naskah Narasi Berkarakter — Vigor Film (Bang Vigor) | Durasi Minimal 18 Menit**
+   - Dilengkapi **`references/channel-persona.md`** (identitas pembawaan khas **Bang Vigor** di **Vigor Film**: 100% bahasa lisan Indonesia anti-lebay, sapaan *bro/bray*, formula 3-in-1 *teman nongkrong jago cerita* + *roasting ringan 1 kalimat* + *pengamat film tajam*, Cold Open Hook + kalimat transisi khas, julukan tokoh sampingan, eufemisme aman monetisasi YouTube, dan kontras tenang-serius saat klimaks).
+   - Standar durasi video final **minimal 18 menit** (ideal 18–24 menit, ≥ 2.500–3.200 kata dalam 12–16 segmen mendetail) dengan verifikasi durasi aktual sebelum render video.
    - Mendukung 4 mode sesuai genre (*Santai & Dramatis*, *Misterius & Menegangkan*, *Komedi & Roasting Ringan*, *Serius & Analitis*).
 3. **Audio Voice-Over Asli Indonesia (`id-id-podcaster-1`) + Auto-Jeda + Auto-Mix BGM**
    - Mengubah setiap segmen naskah menjadi audio Voice-Over Bahasa Indonesia natural menggunakan **`gemini-3.8-flash-tts`** (`id-id-podcaster-1`), otomatis memangkas *dead air* kepanjangan (>0.75s → 0.42s), dan menyesuaikan **jeda adaptif antar segmen** (`Hook` 950ms, `Babak normal` 600ms, `Klimaks/Twist` 1100ms).

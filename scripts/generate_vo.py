@@ -31,20 +31,20 @@ from typing import Any
 
 TONE_STYLE_PRESETS: dict[str, str] = {
     "santai_dramatis": (
-        "natural conversational Indonesian male podcaster, relaxed steady pacing, "
-        "clear confident storytelling, grounded and never theatrical"
+        "brisk engaging conversational Indonesian male podcaster, snappy flowing storytelling pace, "
+        "clear confident delivery, minimal pauses, grounded and never theatrical"
     ),
     "misterius_tegang": (
-        "calm grounded Indonesian male storyteller, slightly slower steady pacing, "
-        "natural understated suspense, never theatrical or exaggerated"
+        "focused grounded Indonesian male storyteller, crisp steady pacing, "
+        "natural understated suspense, minimal pauses, never theatrical or exaggerated"
     ),
     "komedi_roasting": (
-        "casual friendly Indonesian male podcaster, lively relaxed conversational pacing, "
-        "subtle witty delivery, natural and never exaggerated"
+        "casual lively Indonesian male podcaster, snappy conversational pacing, "
+        "subtle witty delivery, flowing and never exaggerated"
     ),
     "serius_analitis": (
-        "clear composed Indonesian male podcast host, steady measured pacing, "
-        "thoughtful grounded tone, natural conversational delivery"
+        "clear composed Indonesian male podcast host, crisp measured pacing, "
+        "thoughtful grounded tone, natural flowing delivery"
     ),
 }
 
@@ -279,40 +279,56 @@ def write_raw_audio(raw_bytes: bytes, mime: str, target_wav: Path) -> None:
 def compute_adaptive_pause_ms(seg: dict[str, Any], default_pause_ms: int, is_last: bool) -> int:
     if is_last:
         return 0
+    # Jika segmen punya jeda khusus untuk sisipan dialog asli film (misal 2.5–4.0 detik)
+    if seg.get("dialogue_break_sec") is not None:
+        return max(0, int(round(float(seg["dialogue_break_sec"]) * 1000)))
     if "pause_after_ms" in seg and seg["pause_after_ms"] is not None:
         return max(0, int(seg["pause_after_ms"]))
     label = f"{seg.get('id', '')} {seg.get('title', '')}".lower()
     if "hook" in label:
-        return 950
+        return 360
     if any(k in label for k in ("klimaks", "twist", "climax", "ending")):
-        return 1100
+        return 400
     return max(0, default_pause_ms)
 
 
 def clean_and_encode_segment(
     wav_parts: list[Path],
     out_mp3: Path,
-    trim_tail_ms: int = 40,
-    pause_between_parts_ms: int = 250,
+    trim_tail_ms: int = 35,
+    pause_between_parts_ms: int = 140,
     tighten_silence: bool = True,
+    remove_breaths: bool = True,
+    speed: float = 1.07,
 ) -> None:
     cleaned_parts: list[Path] = []
     for idx, wp in enumerate(wav_parts):
         dur = get_audio_duration(wp)
         c_wav = wp.with_name(f"{wp.stem}_clean_{idx}.wav")
-        # Potong sangat halus di ujung akhir (~40ms) agar bersih dari trailing static,
-        # lalu opsional padatkan jeda hening terlalu panjang (>0.75s -> 0.42s) agar ritme VO padat & natural.
+        # 1. Potong ujung sangat halus (~35ms) dari trailing static
         trim_sec = max(0.2, dur - (trim_tail_ms / 1000.0)) if dur > 0.5 else dur
         af_chain = [f"atrim=0:{trim_sec:.3f}"]
-        if tighten_silence and dur > 1.2:
+
+        # 2. Hilangkan suara tarikan napas & gemuruh rendah tanpa memotong konsonan bicara
+        if remove_breaths:
+            af_chain.append("highpass=f=85")
+            af_chain.append("agate=threshold=-33dB:ratio=4:attack=6:release=55:knee=2.5")
+
+        # 3. Padatkan jeda antar-kalimat agar mengalir cepat & natural ala channel recap YouTube
+        if tighten_silence and dur > 1.0:
             af_chain.append(
-                "silenceremove=start_periods=1:start_duration=0.04:start_silence=0.05:start_threshold=-42dB:"
-                "stop_periods=-1:stop_duration=0.75:stop_silence=0.42:stop_threshold=-42dB"
+                "silenceremove=start_periods=1:start_duration=0.03:start_silence=0.02:start_threshold=-34dB:"
+                "stop_periods=-1:stop_duration=0.20:stop_silence=0.14:stop_threshold=-34dB"
             )
-            # Pangkas hening kosong berlebihan di ujung akhir segmen (reverse -> trim -> reverse)
             af_chain.append(
-                "areverse,silenceremove=start_periods=1:start_duration=0.04:start_silence=0.06:start_threshold=-42dB,areverse"
+                "areverse,silenceremove=start_periods=1:start_duration=0.03:start_silence=0.03:start_threshold=-34dB,areverse"
             )
+
+        # 4. Sedikit percepat tempo VO (default 1.07x) dengan pitch suara tetap natural
+        if abs(speed - 1.0) >= 0.01:
+            clamped_spd = max(0.85, min(1.30, float(speed)))
+            af_chain.append(f"atempo={clamped_spd:.3f}")
+
         run_cmd(
             [
                 "ffmpeg",
@@ -330,11 +346,11 @@ def clean_and_encode_segment(
                 str(c_wav),
             ]
         )
-        # Tambah fade-out halus 30ms berdasarkan durasi aktual pasca-trim
+        # Tambah fade-out halus 25ms berdasarkan durasi aktual pasca-trim
         c_dur = get_audio_duration(c_wav)
         if c_dur > 0.2:
             faded_wav = wp.with_name(f"{wp.stem}_fade_{idx}.wav")
-            fade_st = max(0.0, c_dur - 0.03)
+            fade_st = max(0.0, c_dur - 0.025)
             run_cmd(
                 [
                     "ffmpeg",
@@ -344,7 +360,7 @@ def clean_and_encode_segment(
                     "-i",
                     str(c_wav),
                     "-af",
-                    f"afade=t=out:st={fade_st:.3f}:d=0.03",
+                    f"afade=t=out:st={fade_st:.3f}:d=0.025",
                     "-ar",
                     "24000",
                     "-ac",
@@ -501,13 +517,24 @@ def main() -> int:
     parser.add_argument(
         "--pause-ms",
         type=int,
-        default=600,
-        help="Jeda dasar antar segmen normal dalam ms (Hook/Klimaks otomatis adaptif lebih panjang). Default: 600.",
+        default=260,
+        help="Jeda singkat antar segmen normal dalam ms agar mengalir cepat. Default: 260.",
+    )
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=1.07,
+        help="Faktor kecepatan tempo VO (pitch tetap natural via atempo). Default: 1.07.",
+    )
+    parser.add_argument(
+        "--keep-breaths",
+        action="store_true",
+        help="Nonaktifkan filter penghapus suara tarikan napas (default: suara napas otomatis dihapus).",
     )
     parser.add_argument(
         "--no-tighten-silence",
         action="store_true",
-        help="Nonaktifkan pemadatan otomatis jeda hening kepanjangan (>0.75s) di dalam segmen VO.",
+        help="Nonaktifkan pemadatan otomatis jeda hening (>0.20s) di dalam segmen VO.",
     )
     parser.add_argument(
         "--delay",
@@ -597,6 +624,8 @@ def main() -> int:
                 wav_parts,
                 out_mp3,
                 tighten_silence=not args.no_tighten_silence,
+                remove_breaths=not args.keep_breaths,
+                speed=args.speed,
             )
             for wp in wav_parts:
                 wp.unlink(missing_ok=True)

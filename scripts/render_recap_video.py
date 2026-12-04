@@ -201,16 +201,22 @@ def render_single_clip(
     crop_bottom: float = 0.0,
     preset: str = "superfast",
     resume: bool = False,
+    character_label: str = "",
+    character_role: str = "",
+    audio_subtitle: str = "",
+    keep_audio: bool = False,
+    ambient_sfx_db: float | None = None,
+    include_audio_stream: bool = False,
 ) -> bool:
     if resume and out_path.exists() and out_path.stat().st_size > 30000:
         if get_duration(out_path) > 0.5:
             return True
 
     # Hitung berapa detik footage sumber yang dibutuhkan sesuai efek kecepatan
-    if effect == "slowmo":
+    if effect == "slowmo" and not keep_audio:
         speed_factor = 0.75  # 0.75x speed -> butuh 0.75 * target_dur sumber
         src_needed = target_dur * speed_factor
-    elif effect == "speedup":
+    elif effect == "speedup" and not keep_audio:
         speed_factor = 1.15  # 1.15x speed -> butuh 1.15 * target_dur sumber
         src_needed = target_dur * speed_factor
     else:
@@ -237,23 +243,24 @@ def render_single_clip(
     if flip:
         pre_blur_vf.append("hflip")
 
-    # 2. Terapkan efek gerak / kecepatan
-    if effect == "slowmo":
+    # 2. Terapkan efek gerak / kecepatan (klip dialog asli pakai speed 1.0x agar suara sinkron bibir)
+    eff_actual = "steady" if (keep_audio and effect in ("slowmo", "speedup")) else effect
+    if eff_actual == "slowmo":
         pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
         pre_blur_vf.append(f"fps={fps}")
         pre_blur_vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
-    elif effect == "speedup":
+    elif eff_actual == "speedup":
         pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
         pre_blur_vf.append(f"fps={fps}")
         pre_blur_vf.append(f"scale=iw*1.04:ih*1.04,crop={width}:{height}")
-    elif effect == "zoom_in":
+    elif eff_actual == "zoom_in":
         pre_blur_vf.append(f"fps={fps}")
         step = 0.10 / max(1, n_frames)
         pre_blur_vf.append(
             f"zoompan=z='min(1.02+{step:.6f}*on,1.12)':d=1:"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}"
         )
-    elif effect == "zoom_out":
+    elif eff_actual == "zoom_out":
         pre_blur_vf.append(f"fps={fps}")
         step = 0.10 / max(1, n_frames)
         pre_blur_vf.append(
@@ -275,7 +282,7 @@ def render_single_clip(
     elif blur_mode in ("gore", "bw_blur", "blood"):
         pre_blur_vf.append("hue=s=0,gblur=sigma=10")
 
-    # 5. Tahap pasca-blur: Watermark (tetap tajam!) + trim presisi + transisi fade antar babak
+    # 5. Tahap pasca-blur: Watermark + Label Nama Karakter + Subtitle Dialog Asli + trim + fade
     post_blur_vf: list[str] = []
     if watermark and font_path:
         wm_esc = escape_drawtext(watermark)
@@ -287,6 +294,54 @@ def render_single_clip(
             f"fontcolor=white@0.42:fontsize={font_sz}:"
             f"x=w-tw-{margin_x}:y={margin_y}:"
             f"shadowcolor=black@0.45:shadowx=2:shadowy=2"
+        )
+
+    # Label nama karakter (lower-third modern di pojok kiri bawah saat pengenalan tokoh)
+    if character_label and font_path:
+        lbl_esc = escape_drawtext(character_label.strip())
+        role_esc = escape_drawtext(character_role.strip()) if character_role else ""
+        t_start = 0.18
+        t_end = max(t_start + 0.4, target_dur - 0.18)
+        en_expr = f"between(t\\,{t_start:.2f}\\,{t_end:.2f})"
+        name_sz = max(24, int(round(height * 0.034)))
+        role_sz = max(17, int(round(height * 0.022)))
+        est_chars = max(len(character_label.strip()), int(len(character_role.strip()) * 0.72))
+        box_w = min(int(width * 0.62), max(int(width * 0.20), int(est_chars * name_sz * 0.68) + 64))
+        box_h = int(round(height * (0.105 if role_esc else 0.068)))
+        bx = int(round(width * 0.032))
+        by = int(round(height * 0.81))
+        bar_w = max(6, int(round(width * 0.005)))
+        post_blur_vf.append(
+            f"drawbox=x={bx}:y={by}:w={box_w}:h={box_h}:color=black@0.68:t=fill:enable='{en_expr}'"
+        )
+        post_blur_vf.append(
+            f"drawbox=x={bx}:y={by}:w={bar_w}:h={box_h}:color=0xF5B700@0.95:t=fill:enable='{en_expr}'"
+        )
+        tx = bx + bar_w + 18
+        ty_name = by + int(round(height * 0.014))
+        post_blur_vf.append(
+            f"drawtext=fontfile={font_path}:text='{lbl_esc}':"
+            f"fontcolor=white:fontsize={name_sz}:x={tx}:y={ty_name}:"
+            f"shadowcolor=black@0.6:shadowx=2:shadowy=2:enable='{en_expr}'"
+        )
+        if role_esc:
+            ty_role = ty_name + name_sz + int(round(height * 0.008))
+            post_blur_vf.append(
+                f"drawtext=fontfile={font_path}:text='{role_esc}':"
+                f"fontcolor=0xFCD34D:fontsize={role_sz}:x={tx}:y={ty_role}:"
+                f"shadowcolor=black@0.6:shadowx=1:shadowy=1:enable='{en_expr}'"
+            )
+
+    # Subtitle bersih di bagian bawah khusus untuk klip dialog asli film (keep_audio=True)
+    if audio_subtitle and font_path:
+        sub_esc = escape_drawtext(audio_subtitle.strip())
+        sub_sz = max(24, int(round(height * 0.034)))
+        sub_y = int(round(height * 0.875))
+        post_blur_vf.append(
+            f"drawtext=fontfile={font_path}:text='{sub_esc}':"
+            f"fontcolor=white:fontsize={sub_sz}:x=(w-tw)/2:y={sub_y}:"
+            f"box=1:boxcolor=black@0.65:boxborderw=10:"
+            f"shadowcolor=black@0.8:shadowx=2:shadowy=2"
         )
 
     post_blur_vf.append(f"trim=duration={target_dur:.3f},setpts=PTS-STARTPTS")
@@ -310,26 +365,56 @@ def render_single_clip(
         str(video_path),
     ]
 
+    # Tambah input anullsrc jika kita perlu track audio seragam tapi klip ini senyap
+    need_silent_audio = include_audio_stream and not keep_audio and (ambient_sfx_db is None)
+    if need_silent_audio:
+        cmd.extend(["-f", "lavfi", "-t", f"{target_dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"])
+
+    fc_parts: list[str] = []
     if region_box is not None:
         rx, ry, rw, rh = region_box
         cw = max(16, int(round(width * rw / 2)) * 2)
         ch = max(16, int(round(height * rh / 2)) * 2)
         cx = max(0, min(width - cw, int(round(width * rx / 2)) * 2))
         cy = max(0, min(height - ch, int(round(height * ry / 2)) * 2))
-        fc = (
+        fc_parts.append(
             f"[0:v]{','.join(pre_blur_vf)},split[bg][fg];"
             f"[fg]crop={cw}:{ch}:{cx}:{cy},boxblur=22:3[bl];"
             f"[bg][bl]overlay={cx}:{cy},{','.join(post_blur_vf)}[vout]"
         )
-        cmd.extend(["-filter_complex", fc, "-map", "[vout]"])
     else:
-        cmd.extend(["-vf", ",".join(pre_blur_vf + post_blur_vf)])
+        fc_parts.append(f"[0:v]{','.join(pre_blur_vf + post_blur_vf)}[vout]")
 
+    audio_map_args: list[str] = []
+    if include_audio_stream:
+        if keep_audio:
+            fade_out_st = max(0.0, target_dur - 0.14)
+            fc_parts.append(
+                f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+                f"highpass=f=70,atrim=0:{target_dur:.3f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:st=0:d=0.10,afade=t=out:st={fade_out_st:.3f}:d=0.14,"
+                f"loudnorm=I=-15:TP=-1.5:LRA=11[aout]"
+            )
+            audio_map_args = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+        elif ambient_sfx_db is not None:
+            fade_out_st = max(0.0, target_dur - 0.18)
+            fc_parts.append(
+                f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+                f"volume={ambient_sfx_db:.1f}dB,atrim=0:{target_dur:.3f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:st=0:d=0.15,afade=t=out:st={fade_out_st:.3f}:d=0.18[aout]"
+            )
+            audio_map_args = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+        else:
+            audio_map_args = ["-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
+    else:
+        audio_map_args = ["-an"]
+
+    cmd.extend(["-filter_complex", ";".join(fc_parts), "-map", "[vout]"])
+    cmd.extend(audio_map_args)
     cmd.extend(
         [
             "-t",
             f"{target_dur:.3f}",
-            "-an",
             "-c:v",
             "libx264",
             "-preset",
@@ -429,24 +514,66 @@ def smart_shuffle_segment(
     return result
 
 
+def accent_shuffle_segment(
+    group: list[dict[str, Any]],
+    rng: random.Random,
+    allow_callback: bool = True,
+) -> list[dict[str, Any]]:
+    """
+    Mode acak aksen tambahan (DEFAULT v2):
+    - Seluruh klip cerita utama TETAP 100% KRONOLOGIS & SINKRON PERSIS dengan narasi (tidak pernah lompat lintas adegan!).
+    - Pengacakan hanya sebagai aksen visual tambahan ringan: pada segmen panjang (>= 7 klip),
+      sisipkan maksimal 1 reaction/callback beat pendek (2.2–2.8s) dari klip aman non-dialog
+      di paruh yang sama agar dinamis tanpa merusak alur cerita.
+    """
+    result = list(group)
+    if not allow_callback or len(result) < 7:
+        return result
+
+    pool_idx = [
+        i
+        for i in range(1, len(result) - 3)
+        if not bool(result[i].get("keep_audio", False))
+        and not bool(result[i].get("character_label", ""))
+        and not bool(result[i].get("pin", False))
+    ]
+    if not pool_idx:
+        return result
+
+    src_idx = rng.choice(pool_idx)
+    cb_src = dict(result[src_idx])
+    cb_src["_is_callback"] = True
+    cb_src["id"] = f"{cb_src.get('id', 'clip')}_accent"
+    cb_src["character_label"] = ""
+    cb_src["character_role"] = ""
+    cb_src["keep_audio"] = False
+    cb_src["audio_subtitle"] = ""
+    cb_src["_target_dur"] = round(max(2.0, min(2.8, cb_src["_target_dur"] * 0.72)), 3)
+    cb_src["effect"] = "zoom_in" if str(cb_src.get("effect", "")).lower() != "zoom_in" else "slowmo"
+    insert_pos = min(len(result) - 1, src_idx + 3)
+    result.insert(insert_pos, cb_src)
+    return result
+
+
 def sync_clip_durations(
     clips: list[dict[str, Any]],
     seg_durations: dict[str, float],
     audio_total_sec: float | None,
-    shuffle_mode: str = "smart",
+    shuffle_mode: str = "accent",
     shuffle_window: int = 5,
     allow_callback: bool = True,
+    max_clip_sec: float = 5.0,
     seed: int = 42,
 ) -> list[dict[str, Any]]:
-    """Acak ringan per segmen (opsional) lalu sesuaikan durasi tiap klip agar presisi sinkron dengan VO."""
+    """Sinkronkan durasi tiap klip terhadap VO dengan batas tegas maksimal 5.0 detik/klip & urutan sesuai alur narasi."""
+    max_dur = max(2.5, min(6.0, float(max_clip_sec)))
     prepared: list[dict[str, Any]] = []
     for idx, item in enumerate(clips):
         start_s = parse_ts(item["start"])
         end_s = parse_ts(item["end"])
-        raw_dur = max(1.5, round(end_s - start_s, 3))
+        raw_dur = max(1.6, min(max_dur, round(end_s - start_s, 3)))
         seg_id = (item.get("segment_id") or "").strip()
         if not seg_id:
-            # Tebak segment_id dari awalan id klip, misal "01_hook_01" -> "01_hook"
             m = re.match(r"^(\d+_[a-zA-Z0-9]+)_\d+$", str(item.get("id", "")))
             seg_id = m.group(1) if m else str(item.get("segment") or "default")
         prepared.append(
@@ -470,9 +597,16 @@ def sync_clip_durations(
             seg_map[sid] = []
         seg_map[sid].append(c)
 
-    # Acak ringan terkendali di dalam masing-masing segmen (sebelum sinkronisasi durasi)
+    # Mode pengacakan: default 'accent' menjaga 100% urutan kronologis narasi
     rng = random.Random(seed if seed != 0 else None)
-    if shuffle_mode == "smart":
+    if shuffle_mode == "accent":
+        for sid in seg_order:
+            seg_map[sid] = accent_shuffle_segment(
+                seg_map[sid],
+                rng=rng,
+                allow_callback=allow_callback,
+            )
+    elif shuffle_mode == "smart":
         for sid in seg_order:
             seg_map[sid] = smart_shuffle_segment(
                 seg_map[sid],
@@ -481,27 +615,57 @@ def sync_clip_durations(
                 allow_callback=allow_callback,
             )
 
-    # Susun ulang daftar datar setelah pengacakan per segmen
-    ordered_clips: list[dict[str, Any]] = []
-    for sid in seg_order:
-        ordered_clips.extend(seg_map[sid])
-
-    # Jika ada vo_manifest.csv, skalakan durasi klip dalam tiap segmen agar cocok dengan VO segmen
+    # Jika ada vo_manifest.csv, pastikan tiap segmen cukup klip agar TIDAK ADA klip > max_dur (5.0s)
     matched_any_seg = False
     for sid in seg_order:
         if sid in seg_durations and seg_durations[sid] > 0.5:
             matched_any_seg = True
             target_seg_dur = seg_durations[sid]
             group = seg_map[sid]
-            cur_sum = sum(c["_target_dur"] for c in group)
-            if cur_sum > 0:
-                ratio = target_seg_dur / cur_sum
-                for c in group:
-                    c["_target_dur"] = round(max(1.8, min(7.5, c["_target_dur"] * ratio)), 3)
-                # Koreksi selisih kecil di klip terakhir segmen agar presisi
+
+            # Jika total kapasitas (len * max_dur) kurang dari durasi VO segmen, sisipkan klip aksen pendek
+            pad_idx = 0
+            while len(group) * max_dur < target_seg_dur - 0.15 and pad_idx < 20:
+                src = group[pad_idx % len(group)]
+                extra = dict(src)
+                extra["_is_callback"] = True
+                extra["id"] = f"{src.get('id', 'clip')}_pad{pad_idx + 1}"
+                extra["character_label"] = ""
+                extra["character_role"] = ""
+                extra["keep_audio"] = False
+                extra["audio_subtitle"] = ""
+                extra["_start_sec"] = src["_start_sec"] + 1.2
+                extra["_target_dur"] = 3.2
+                extra["effect"] = "zoom_in" if str(src.get("effect", "")).lower() != "zoom_in" else "zoom_out"
+                # Sisipkan tepat setelah klip sumber agar visual tetap di adegan yang sama
+                ins_at = min(len(group), (pad_idx % len(group)) + 1)
+                group.insert(ins_at, extra)
+                pad_idx += 1
+
+            # Klip keep_audio (dialog asli film) dipertahankan durasinya sebisa mungkin
+            fixed_dur = sum(c["_target_dur"] for c in group if bool(c.get("keep_audio", False)))
+            flex_group = [c for c in group if not bool(c.get("keep_audio", False))]
+            rem_target = max(1.0, target_seg_dur - fixed_dur)
+            cur_flex = sum(c["_target_dur"] for c in flex_group)
+            if flex_group and cur_flex > 0:
+                ratio = rem_target / cur_flex
+                for c in flex_group:
+                    c["_target_dur"] = round(max(1.8, min(max_dur, c["_target_dur"] * ratio)), 3)
+                # Distribusikan sisa selisih kecil ke klip fleksibel tanpa melampaui max_dur
                 diff = round(target_seg_dur - sum(c["_target_dur"] for c in group), 3)
-                if abs(diff) > 0.05:
-                    group[-1]["_target_dur"] = round(max(1.5, group[-1]["_target_dur"] + diff), 3)
+                for c in reversed(flex_group):
+                    if abs(diff) <= 0.04:
+                        break
+                    room = (max_dur - c["_target_dur"]) if diff > 0 else (c["_target_dur"] - 1.6)
+                    if room > 0.02:
+                        delta = min(room, abs(diff)) * (1 if diff > 0 else -1)
+                        c["_target_dur"] = round(c["_target_dur"] + delta, 3)
+                        diff = round(diff - delta, 3)
+
+    # Susun ulang daftar datar setelah sinkronisasi per segmen
+    ordered_clips: list[dict[str, Any]] = []
+    for sid in seg_order:
+        ordered_clips.extend(seg_map[sid])
 
     # Fallback: jika vo_manifest.csv tidak cocok per segmen tapi ada audio final, skalakan global
     if not matched_any_seg and audio_total_sec and audio_total_sec > 1.0 and ordered_clips:
@@ -509,27 +673,28 @@ def sync_clip_durations(
         if cur_total > 0:
             ratio = audio_total_sec / cur_total
             for c in ordered_clips:
-                c["_target_dur"] = round(max(1.8, min(7.5, c["_target_dur"] * ratio)), 3)
+                c["_target_dur"] = round(max(1.8, min(max_dur, c["_target_dur"] * ratio)), 3)
 
     # Tandai batas segmen untuk transisi fade antar babak
     for s_idx, sid in enumerate(seg_order):
         group = seg_map[sid]
-        group[0]["_fade_in"] = 0.35 if s_idx > 0 else 0.45
-        group[-1]["_fade_out"] = 0.35 if s_idx < len(seg_order) - 1 else 0.8
+        group[0]["_fade_in"] = 0.25 if s_idx > 0 else 0.35
+        group[-1]["_fade_out"] = 0.25 if s_idx < len(seg_order) - 1 else 0.6
 
     return ordered_clips
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Auto-edit & render video final Vigor Film (1080p 30fps, acak scene ringan, zoom/slowmo/speedup/flip/blur/grade/watermark + sinkron VO & BGM)."
+        description="Auto-edit & render video final Vigor Film v2 (1080p 30fps, maks 5s/klip sinkron narasi, label nama karakter, sisipan dialog asli film, blur YouTube-safe, watermark)."
     )
     parser.add_argument("--video", required=True, help="Path file video film sumber.")
     parser.add_argument("--plan", required=True, help="Path file clips_plan.json.")
     parser.add_argument("--out", required=True, help="Folder output untuk menyimpan video final, klip, dan thumbnail.")
     parser.add_argument("--audio", default=None, help="Path audio final (voice_over_with_bgm.mp3 atau voice_over_full.mp3).")
     parser.add_argument("--vo-manifest", default=None, help="Path vo_manifest.csv untuk sinkronisasi otomatis per segmen.")
-    parser.add_argument("--pause-ms", type=int, default=600, help="Jeda antar segmen VO dalam ms (fallback jika slot_duration_sec tidak ada). Default: 600.")
+    parser.add_argument("--pause-ms", type=int, default=260, help="Jeda antar segmen VO dalam ms (fallback jika slot_duration_sec tidak ada). Default: 260.")
+    parser.add_argument("--max-clip-sec", type=float, default=5.0, help="Durasi maksimal per klip dalam detik. Default: 5.0.")
     parser.add_argument("--width", type=int, default=1920, help="Lebar output (px). Default: 1920.")
     parser.add_argument("--height", type=int, default=1080, help="Tinggi output (px). Default: 1080.")
     parser.add_argument("--fps", type=int, default=30, help="Framerate output. Default: 30.")
@@ -537,20 +702,20 @@ def main() -> int:
     parser.add_argument("--no-grade", action="store_true", help="Nonaktifkan color grading sinematik & vignette.")
     parser.add_argument(
         "--shuffle-mode",
-        choices=("smart", "none"),
-        default="smart",
-        help="Acak ringan urutan scene dalam tiap segmen (smart = aktif default, none = urut linier).",
+        choices=("accent", "none", "smart"),
+        default="accent",
+        help="Mode urutan klip: accent = kronologis sinkron narasi + aksen tambahan ringan (DEFAULT), none = 100%% kronologis murni, smart = acak jendela lokal.",
     )
     parser.add_argument(
         "--shuffle-window",
         type=int,
         default=5,
-        help="Ukuran jendela lokal pengacakan klip per segmen. Default: 5.",
+        help="Ukuran jendela lokal (hanya berlaku untuk --shuffle-mode smart). Default: 5.",
     )
     parser.add_argument(
         "--no-callback",
         action="store_true",
-        help="Nonaktifkan sisipan reaction/callback beat berulang pada segmen panjang.",
+        help="Nonaktifkan sisipan reaction/callback accent beat pada segmen panjang.",
     )
     parser.add_argument(
         "--seed",
@@ -621,7 +786,7 @@ def main() -> int:
         ):
             thumbs_created.append(out_thumb.name)
 
-    # 2. Siapkan, acak ringan per segmen, & sinkronkan rencana durasi tiap klip terhadap VO
+    # 2. Siapkan & sinkronkan rencana durasi tiap klip terhadap VO (maks 5.0s, kronologis presisi)
     raw_clips = plan.get("clips") or []
     synced_clips = sync_clip_durations(
         raw_clips,
@@ -630,7 +795,14 @@ def main() -> int:
         shuffle_mode=args.shuffle_mode,
         shuffle_window=args.shuffle_window,
         allow_callback=not args.no_callback,
+        max_clip_sec=args.max_clip_sec,
         seed=args.seed,
+    )
+
+    # Cek apakah ada klip yang memakai suara asli film (dialog punch-in atau ambient SFX)
+    has_any_movie_audio = any(
+        bool(c.get("keep_audio", False)) or (c.get("ambient_sfx_db") is not None)
+        for c in synced_clips
     )
 
     # 3. Render setiap klip dengan efek (paralel 2 worker agar cepat & aman memori)
@@ -649,7 +821,11 @@ def main() -> int:
             blur_val = "none"
         else:
             blur_val = str(raw_blur).strip().lower() or "none"
-        # Beri prefiks nomor urut tayang (001_, 002_, ...) agar langsung urut saat drag ke CapCut
+        char_label = str(c.get("character_label") or c.get("label") or "").strip()
+        char_role = str(c.get("character_role") or "").strip()
+        aud_sub = str(c.get("audio_subtitle") or "").strip()
+        keep_aud = bool(c.get("keep_audio", False))
+        amb_db = float(c["ambient_sfx_db"]) if c.get("ambient_sfx_db") is not None else None
         out_clip = clips_dir / f"{order_num:03d}_{clip_id}.mp4"
         tasks.append(
             {
@@ -664,6 +840,11 @@ def main() -> int:
                 "effect": eff,
                 "flip": flip,
                 "blur": blur_val,
+                "character_label": char_label,
+                "character_role": char_role,
+                "audio_subtitle": aud_sub,
+                "keep_audio": keep_aud,
+                "ambient_sfx_db": amb_db,
                 "fade_in": c.get("_fade_in", 0.0),
                 "fade_out": c.get("_fade_out", 0.0),
                 "description": c.get("description", ""),
@@ -696,6 +877,12 @@ def main() -> int:
                 args.crop_bottom,
                 args.preset,
                 args.resume,
+                t["character_label"],
+                t["character_role"],
+                t["audio_subtitle"],
+                t["keep_audio"],
+                t["ambient_sfx_db"],
+                has_any_movie_audio,
             ): t
             for t in tasks
         }
@@ -709,6 +896,8 @@ def main() -> int:
     skipped: list[str] = []
     blurred_count = 0
     callback_count = 0
+    labeled_count = 0
+    dialogue_clips_count = 0
 
     for order in sorted(results_by_order.keys()):
         t, ok = results_by_order[order]
@@ -718,6 +907,10 @@ def main() -> int:
                 blurred_count += 1
             if t["is_callback"]:
                 callback_count += 1
+            if t["character_label"]:
+                labeled_count += 1
+            if t["keep_audio"]:
+                dialogue_clips_count += 1
             actual_dur = round(get_duration(t["out_path"]), 2)
             manifest_rows.append(
                 {
@@ -733,6 +926,8 @@ def main() -> int:
                     "effect": t["effect"],
                     "flip": t["flip"],
                     "blur": t["blur"],
+                    "character_label": t["character_label"],
+                    "keep_audio": t["keep_audio"],
                     "description": t["description"],
                     "vo_cue": t["vo_cue"],
                 }
@@ -756,6 +951,8 @@ def main() -> int:
             "effect",
             "flip",
             "blur",
+            "character_label",
+            "keep_audio",
             "description",
             "vo_cue",
         ]
@@ -804,7 +1001,47 @@ def main() -> int:
         concat_txt.unlink(missing_ok=True)
 
         final_path = out_dir / args.final_name
-        if audio_path:
+        if audio_path and has_any_movie_audio:
+            # Mix audio VO+BGM dengan sisipan suara asli film (dialog/SFX): VO+BGM otomatis duck saat dialog asli masuk!
+            fc_mix = (
+                "[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[mov_main][mov_sc];"
+                "[1:a]aformat=sample_rates=48000:channel_layouts=stereo[vo_bgm];"
+                "[vo_bgm][mov_sc]sidechaincompress=threshold=0.03:ratio=5.0:attack=40:release=260:makeup=1[vo_ducked];"
+                "[vo_ducked][mov_main]amix=inputs=2:duration=shortest:dropout_transition=1:normalize=0,"
+                "loudnorm=I=-14:TP=-1.5:LRA=11[aout]"
+            )
+            run_cmd(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(tmp_video_only),
+                    "-i",
+                    str(audio_path),
+                    "-filter_complex",
+                    fc_mix,
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "[aout]",
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-shortest",
+                    "-movflags",
+                    "+faststart",
+                    "-map_metadata",
+                    "-1",
+                    str(final_path),
+                ]
+            )
+            tmp_video_only.unlink(missing_ok=True)
+        elif audio_path:
             # Gabungkan video visual + audio final (voice_over_with_bgm.mp3)
             run_cmd(
                 [
@@ -849,9 +1086,12 @@ def main() -> int:
         "watermark": args.watermark or None,
         "color_grade": not args.no_grade,
         "shuffle_mode": args.shuffle_mode,
+        "max_clip_sec": args.max_clip_sec,
         "clips_rendered": len(created_clips),
         "callback_clips": callback_count,
         "blurred_clips": blurred_count,
+        "character_label_clips": labeled_count,
+        "dialogue_audio_clips": dialogue_clips_count,
         "clips_skipped": skipped,
         "thumbnails_created": thumbs_created,
         "manifest_csv": manifest_path.name,

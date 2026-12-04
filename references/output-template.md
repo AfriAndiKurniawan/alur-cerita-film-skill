@@ -99,19 +99,16 @@ Gunakan struktur ini saat menyusun `naskah_alur_cerita.md` dan `clips_plan.json`
 
 ---
 
-## 2. Skema `clips_plan.json`
+## 2. Skema `clips_plan.json` (v2.0)
 
-File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_clips.py`):
-- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen otomatis sinkron dengan durasi aktual audio VO (`slot_duration_sec` di `vo_manifest.csv`).
-- `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` (aksi/klimaks/twist) | `"speedup"` (transisi) | `"steady"` | `"auto"`.
-- `flip`: `true` (horizontal mirror selektif — **hanya** untuk adegan tanpa teks penting di layar) atau `false`.
-- `pin` *(opsional)*: `true` jika posisi klip ini tidak boleh digeser saat pengacakan ringan dalam segmen (`--shuffle-mode smart`), misal momen *plot twist* puncak.
-- `blur` *(Sensor YouTube-Safe — diterapkan sebelum watermark)*:
-  - `"none"` (default — normal)
-  - `"gore"` — hitam-putih + blur ringan (untuk adegan darah / luka / kekerasan agar aman dari deteksi warna merah darah YouTube)
-  - `"center"` — blur pekat di area 55%×55% tengah layar (untuk objek sensitif di tengah frame)
-  - `"full"` — blur penuh seluruh layar (untuk adegan dewasa/vulgar/sangat sensitif)
-  - `"box:x,y,w,h"` — blur kotak presisi dalam rasio `0.0–1.0` (misal `"box:0.30,0.20,0.40,0.50"`)
+File ini dibaca langsung oleh `scripts/render_recap_video.py`:
+- `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen sinkron presisi dengan durasi aktual VO (`slot_duration_sec` di `vo_manifest.csv`), dengan **batas tegas maksimal 5.0 detik/klip** dan **urutan kronologis mengikuti kalimat narasi** (`--shuffle-mode accent` default).
+- `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` | `"speedup"` | `"steady"` | `"auto"`.
+- `flip`: `true` (hanya untuk adegan tanpa teks penting) atau `false`.
+- `character_label` & `character_role` *(WAJIB saat pengenalan tokoh utama/penting)*: Menampilkan lower-third nama & peran karakter di pojok kiri bawah layar.
+- `keep_audio` *(Sisipan Dialog/SFX Asli Film — Anti-Flat!)*: `true` pada 6–10 momen ikonik berdurasi 2–4 detik agar suara asli film masuk (VO+BGM otomatis *ducking*) + opsional `"audio_subtitle"` untuk terjemahan singkat di bagian bawah layar.
+- `ambient_sfx_db` *(opsional)*: Misal `-22.0` pada klip aksi/ledakan besar agar atmosfer suara asli film tetap terasa tipis di bawah VO+BGM.
+- `blur` *(Sensor YouTube-Safe)*: `"none"` | `"gore"` | `"center"` | `"full"` | `"box:x,y,w,h"`.
 
 ```json
 {
@@ -122,16 +119,6 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
       "filename": "thumb_01.jpg",
       "timestamp": "00:45:12",
       "note": "Ekspresi tegang tokoh utama di adegan puncak"
-    },
-    {
-      "filename": "thumb_02.jpg",
-      "timestamp": "01:12:30",
-      "note": "Momen plot twist"
-    },
-    {
-      "filename": "thumb_03.jpg",
-      "timestamp": "01:48:05",
-      "note": "Adegan klimaks paling sinematik"
     }
   ],
   "clips": [
@@ -140,36 +127,41 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
       "segment_id": "01_hook",
       "segment": "SEG-01 Hook",
       "start": "00:45:10",
-      "end": "00:45:13.5",
+      "end": "00:45:14",
       "effect": "zoom_in",
       "flip": false,
       "blur": "none",
-      "description": "Tokoh utama membuka pintu ruangan rahasia",
-      "vo_cue": "Bayangin ya bro, lo tiba-tiba bangun..."
+      "character_label": "DICK BEST",
+      "character_role": "Pilot Pengebom Tukik AS",
+      "description": "Pengenalan tokoh utama dengan lower-third nama",
+      "vo_cue": "Kenalin tokoh utama kita, Letnan Dick Best..."
     },
     {
-      "id": "01_hook_02",
-      "segment_id": "01_hook",
-      "segment": "SEG-01 Hook",
-      "start": "00:45:18",
-      "end": "00:45:21.5",
-      "effect": "slowmo",
-      "flip": true,
-      "blur": "gore",
-      "description": "Adegan luka berdarah (disensor hitam-putih + blur aman YouTube)",
-      "vo_cue": "dan ternyata ada luka parah di tangannya..."
-    },
-    {
-      "id": "02_babak1_01",
+      "id": "02_babak1_05",
       "segment_id": "02_babak1",
       "segment": "SEG-02 Babak 1",
-      "start": "00:03:05",
-      "end": "00:03:09",
-      "effect": "speedup",
+      "start": "00:25:50",
+      "end": "00:25:53.5",
+      "effect": "steady",
       "flip": false,
       "blur": "none",
-      "description": "Kehidupan normal tokoh utama sebelum kejadian",
-      "vo_cue": "Semuanya mulai tiga hari sebelumnya..."
+      "keep_audio": true,
+      "audio_subtitle": "\"Kita telah membangunkan raksasa yang tertidur.\"",
+      "description": "Sisipan dialog asli film ikonik (VO+BGM auto-duck)",
+      "vo_cue": "[JEDA DIALOG ASLI FILM]"
+    },
+    {
+      "id": "02_babak1_06",
+      "segment_id": "02_babak1",
+      "segment": "SEG-02 Babak 1",
+      "start": "00:13:20",
+      "end": "00:13:24.5",
+      "effect": "slowmo",
+      "flip": false,
+      "blur": "none",
+      "ambient_sfx_db": -22.0,
+      "description": "Ledakan besar dengan suara atmosfer film tipis",
+      "vo_cue": "Ledakan demi ledakan langsung mengguncang pelabuhan..."
     }
   ]
 }
@@ -177,13 +169,14 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
 
 ---
 
-## 3. Skema `vo_script.json` (untuk `scripts/generate_vo.py`)
+## 3. Skema `vo_script.json` (untuk `scripts/generate_vo.py` v2.0)
 
-File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio Voice-Over lewat Google AI Studio (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`).
+File ini dibaca langsung oleh `scripts/generate_vo.py` (`gemini-3.8-flash-tts`, fallback otomatis `gemini-3.8-flash-lite-tts`):
 
-> **Penting:**
-> - Gemini 3.8 TTS membaca field `text` secara verbatim (apa adanya). Jangan tulis instruksi seperti `[JEDA DRAMATIS]` di dalam `text`; pindahkan arahan emosi/gaya ke field `style`.
-> - **Jeda VO Otomatis:** `generate_vo.py` otomatis memangkas *dead air* kepanjangan (>0.75s → 0.42s) di dalam tiap segmen dan menyesuaikan jeda antar segmen secara adaptif (`Hook`: 950ms, `Babak normal`: 600ms, `Klimaks/Twist`: 1100ms), atau bisa diisi manual via `"pause_after_ms"` per segmen.
+> **Aturan v2.0 (WAJIB):**
+> - **Sapaan 100% `"bray"`** (nol `"bro"`), **Opening ≤ 55 kata (12–20 detik)**, **Closing ≤ 60 kata (15–22 detik)**.
+> - **Bebas Napas & Mengalir Cepat:** `generate_vo.py` v2 otomatis menghapus suara tarikan napas (`highpass + agate`), memadatkan jeda hening (`>0.20s → 0.14s`), jeda antar segmen singkat (`260ms`), dan mempercepat tempo halus `--speed 1.07` (pitch natural).
+> - Jika setelah segmen tertentu akan disisipi klip dialog asli film, tambahkan `"dialogue_break_sec": 3.0` agar ada ruang bersih tanpa tabrakan VO.
 
 ```json
 {
@@ -194,15 +187,16 @@ File ini dibaca langsung oleh `scripts/generate_vo.py` untuk menghasilkan audio 
   "segments": [
     {
       "id": "01_hook",
-      "title": "Hook Pembuka",
-      "pause_after_ms": 950,
-      "style": "natural conversational Indonesian male podcaster, relaxed steady pacing, clear confident storytelling, grounded and never theatrical",
-      "text": "Bayangin ya bro, lo tiba-tiba bangun di ruangan besi terkunci, dan di depan lo ada tombol merah dengan hitungan mundur sepuluh menit. Nah, sebelum pada nebak yang aneh-aneh, bareng Bang Vigor di Vigor Film, duduk santai dulu bro, kita bedah ceritanya dari menit pertama."
+      "title": "Cold Open Hook (Singkat)",
+      "pause_after_ms": 360,
+      "style": "brisk engaging conversational Indonesian male podcaster, snappy flowing storytelling pace, clear confident delivery, minimal pauses, grounded and never theatrical",
+      "text": "Bayangin lo kejebak di dalam kokpit dengan paru-paru terbakar, tapi satu bom lo menentukan nasib satu negara. Bareng Bang Vigor di Vigor Film, langsung aja kita bedah filmnya dari awal, bray!"
     },
     {
       "id": "02_babak1",
       "title": "Babak 1 - Awal Cerita",
-      "text": "Semuanya mulai tiga hari sebelumnya, pas Bima masih kerja santai di bengkel kecil pinggir kota..."
+      "dialogue_break_sec": 3.0,
+      "text": "Semuanya mulai empat tahun sebelumnya di Tokyo, pas Edwin Layton masih bertugas sebagai perwira intelijen..."
     }
   ]
 }

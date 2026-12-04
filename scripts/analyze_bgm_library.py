@@ -163,7 +163,10 @@ def analyze_audio_with_gemini(
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0.2},
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+        },
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -177,7 +180,11 @@ def analyze_audio_with_gemini(
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-            text = body["candidates"][0]["content"]["parts"][0]["text"]
+            cands = body.get("candidates") or []
+            parts = cands[0].get("content", {}).get("parts", []) if cands else []
+            text = "".join(p.get("text", "") for p in parts).strip()
+            if not text:
+                raise RuntimeError("Respon teks kosong dari model")
             parsed = parse_json_from_text(text)
             if parsed.get("primary_mood") not in MOOD_CATEGORIES:
                 parsed["primary_mood"] = "santai_cerita"
@@ -192,7 +199,17 @@ def analyze_audio_with_gemini(
             if attempt < 3:
                 time.sleep(2 * attempt)
                 continue
-            raise RuntimeError(str(e)) from e
+            print(f"[PERINGATAN] Gagal analisis {sample_mp3.name}: {e}; pakai default.", file=sys.stderr)
+            return {
+                "primary_mood": "santai_cerita",
+                "secondary_moods": [],
+                "energy": "medium",
+                "tempo": "medium",
+                "has_vocals": False,
+                "instruments": [],
+                "suitable_film_genres": [],
+                "summary_id": "Fallback otomatis karena respon model tidak lengkap.",
+            }
 
     raise RuntimeError("Gagal menganalisis audio BGM")
 

@@ -106,25 +106,33 @@ def escape_drawtext(text: str) -> str:
     return text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
 
-def extract_thumbnail(video_path: Path, timestamp: float, out_path: Path) -> bool:
-    res = run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-ss",
-            f"{timestamp:.2f}",
-            "-i",
-            str(video_path),
-            "-frames:v",
-            "1",
-            "-q:v",
-            "2",
-            str(out_path),
-        ],
-        check=False,
+def extract_thumbnail(
+    video_path: Path,
+    timestamp: float,
+    out_path: Path,
+    crop_bottom: float = 0.0,
+    width: int = 1920,
+    height: int = 1080,
+) -> bool:
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-ss",
+        f"{timestamp:.2f}",
+        "-i",
+        str(video_path),
+    ]
+    vf_parts: list[str] = []
+    if 0.0 < crop_bottom < 0.45:
+        keep_h = round(1.0 - crop_bottom, 4)
+        vf_parts.append(f"crop=iw:trunc(ih*{keep_h}/2)*2:0:0")
+    vf_parts.append(
+        f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
     )
+    cmd.extend(["-vf", ",".join(vf_parts), "-frames:v", "1", "-q:v", "2", str(out_path)])
+    res = run_cmd(cmd, check=False)
     return res.returncode == 0 and out_path.exists()
 
 
@@ -186,6 +194,7 @@ def render_single_clip(
     font_path: str | None,
     fade_in: float = 0.0,
     fade_out: float = 0.0,
+    crop_bottom: float = 0.0,
 ) -> bool:
     # Hitung berapa detik footage sumber yang dibutuhkan sesuai efek kecepatan
     if effect == "slowmo":
@@ -208,6 +217,10 @@ def render_single_clip(
     region_box = parse_blur_box(blur_mode)
 
     pre_blur_vf: list[str] = []
+    # 0. Opsional potong bagian bawah frame untuk menghilangkan hardsub / iklan teks bawaan
+    if crop_bottom > 0.01:
+        keep_ratio = max(0.70, min(0.98, 1.0 - crop_bottom))
+        pre_blur_vf.append(f"crop=iw:trunc(ih*{keep_ratio:.4f}/2)*2:0:0")
     # 1. Normalisasi penuh 16:9 tanpa black bars + 30fps konsisten
     pre_blur_vf.append(f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}")
 
@@ -533,6 +546,12 @@ def main() -> int:
         default=42,
         help="Seed pengacakan agar hasil reproducible (0 untuk acak penuh setiap run). Default: 42.",
     )
+    parser.add_argument(
+        "--crop-bottom",
+        type=float,
+        default=0.0,
+        help="Potong rasio tinggi bagian bawah frame (misal 0.14) untuk menghapus hardsub / teks iklan bawaan sebelum scale 16:9.",
+    )
     parser.add_argument("--final-name", default="VigorFilm_Final.mp4", help="Nama file video final. Default: VigorFilm_Final.mp4.")
     parser.add_argument("--workers", type=int, default=2, help="Jumlah worker paralel FFmpeg (default: 2 agar stabil di 1080p).")
     args = parser.parse_args()
@@ -575,7 +594,14 @@ def main() -> int:
         ts = min(max(0.0, parse_ts(tf.get("timestamp", "00:00:00"))), max(0.0, video_duration - 0.5))
         fname = tf.get("filename") or f"thumb_{idx:02d}.jpg"
         out_thumb = thumbs_dir / Path(fname).name
-        if extract_thumbnail(video_path, ts, out_thumb):
+        if extract_thumbnail(
+            video_path,
+            ts,
+            out_thumb,
+            crop_bottom=args.crop_bottom,
+            width=args.width,
+            height=args.height,
+        ):
             thumbs_created.append(out_thumb.name)
 
     # 2. Siapkan, acak ringan per segmen, & sinkronkan rencana durasi tiap klip terhadap VO
@@ -650,6 +676,7 @@ def main() -> int:
                 font_path,
                 t["fade_in"],
                 t["fade_out"],
+                args.crop_bottom,
             ): t
             for t in tasks
         }

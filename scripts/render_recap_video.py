@@ -26,6 +26,7 @@ import concurrent.futures
 import csv
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -332,12 +333,87 @@ def render_single_clip(
     return out_path.exists() and out_path.stat().st_size > 0
 
 
+def smart_shuffle_segment(
+    group: list[dict[str, Any]],
+    rng: random.Random,
+    window: int = 5,
+    allow_callback: bool = True,
+) -> list[dict[str, Any]]:
+    """
+    Acak ringan urutan klip DI DALAM segmen yang sama (misal A,B,C,D,E,F -> A,D,B,F,C,E)
+    agar visual lebih dinamis & tidak linier, sambil tetap menjaga:
+    - Klip pembuka segmen (index 0) dan klip dengan "pin": true tidak berpindah posisi.
+    - Pengacakan dalam jendela lokal (window 4-6 klip) sehingga visual tetap nyambung dengan narasi.
+    - Tidak ada 3 klip berturut-turut yang urut linier (i, i+1, i+2).
+    - Opsional sisipkan 1 reaction/callback beat (contoh: A, F, H, B, H) di segmen >= 5 klip.
+    """
+    n = len(group)
+    if n < 4:
+        return list(group)
+
+    pinned_indices = {0}
+    for i, item in enumerate(group):
+        if bool(item.get("pin", False)):
+            pinned_indices.add(i)
+
+    result = list(group)
+    # Kumpulkan indeks yang boleh diacak, lalu acak per jendela lokal
+    mutable_idx = [i for i in range(n) if i not in pinned_indices]
+    win = max(3, window)
+
+    for start in range(0, len(mutable_idx), win):
+        slot_indices = mutable_idx[start : start + win]
+        if len(slot_indices) < 2:
+            continue
+        items = [result[i] for i in slot_indices]
+        best = list(items)
+        for _ in range(12):
+            cand = list(items)
+            rng.shuffle(cand)
+            # Hindari urutan identik dengan asli & hindari 3 urutan linier berturut-turut
+            orders = [c["_source_order"] for c in cand]
+            orig_orders = [c["_source_order"] for c in items]
+            has_triple_linear = any(
+                orders[k] + 1 == orders[k + 1] and orders[k + 1] + 1 == orders[k + 2]
+                for k in range(len(orders) - 2)
+            )
+            if orders != orig_orders and not has_triple_linear:
+                best = cand
+                break
+            if orders != orig_orders:
+                best = cand
+        for pos, item in zip(slot_indices, best):
+            result[pos] = item
+
+    # Opsional sisipkan 1 visual callback/reaction beat (misal A, F, H, B, H) pada segmen >= 5 klip
+    if allow_callback and len(result) >= 5:
+        # Pilih 1 klip dari paruh awal/tengah yang bukan pinned dan bukan klip terakhir
+        pool_idx = list(range(1, len(result) - 2))
+        if pool_idx:
+            src_idx = rng.choice(pool_idx)
+            cb_src = dict(result[src_idx])
+            cb_src["_is_callback"] = True
+            cb_src["id"] = f"{cb_src.get('id', 'clip')}_cb"
+            # Beri efek berbeda & durasi sedikit lebih punchy pada callback beat
+            cb_src["_target_dur"] = round(max(2.2, min(3.2, cb_src["_target_dur"] * 0.8)), 3)
+            cb_src["effect"] = "zoom_in" if str(cb_src.get("effect", "")).lower() != "zoom_in" else "slowmo"
+            # Sisipkan minimal 2 posisi setelah posisi aslinya (tidak pernah bersebelahan langsung)
+            insert_pos = min(len(result), max(src_idx + 2, len(result) - 1))
+            result.insert(insert_pos, cb_src)
+
+    return result
+
+
 def sync_clip_durations(
     clips: list[dict[str, Any]],
     seg_durations: dict[str, float],
     audio_total_sec: float | None,
+    shuffle_mode: str = "smart",
+    shuffle_window: int = 5,
+    allow_callback: bool = True,
+    seed: int = 42,
 ) -> list[dict[str, Any]]:
-    """Menyesuaikan durasi tiap klip agar total durasi visual tiap segmen tepat sinkron dengan VO."""
+    """Acak ringan per segmen (opsional) lalu sesuaikan durasi tiap klip agar presisi sinkron dengan VO."""
     prepared: list[dict[str, Any]] = []
     for idx, item in enumerate(clips):
         start_s = parse_ts(item["start"])
@@ -351,7 +427,8 @@ def sync_clip_durations(
         prepared.append(
             {
                 **item,
-                "_order": idx,
+                "_source_order": idx + 1,
+                "_is_callback": False,
                 "_seg_id": seg_id,
                 "_start_sec": start_s,
                 "_target_dur": raw_dur,
@@ -367,6 +444,22 @@ def sync_clip_durations(
             seg_order.append(sid)
             seg_map[sid] = []
         seg_map[sid].append(c)
+
+    # Acak ringan terkendali di dalam masing-masing segmen (sebelum sinkronisasi durasi)
+    rng = random.Random(seed if seed != 0 else None)
+    if shuffle_mode == "smart":
+        for sid in seg_order:
+            seg_map[sid] = smart_shuffle_segment(
+                seg_map[sid],
+                rng=rng,
+                window=shuffle_window,
+                allow_callback=allow_callback,
+            )
+
+    # Susun ulang daftar datar setelah pengacakan per segmen
+    ordered_clips: list[dict[str, Any]] = []
+    for sid in seg_order:
+        ordered_clips.extend(seg_map[sid])
 
     # Jika ada vo_manifest.csv, skalakan durasi klip dalam tiap segmen agar cocok dengan VO segmen
     matched_any_seg = False
@@ -386,11 +479,11 @@ def sync_clip_durations(
                     group[-1]["_target_dur"] = round(max(1.5, group[-1]["_target_dur"] + diff), 3)
 
     # Fallback: jika vo_manifest.csv tidak cocok per segmen tapi ada audio final, skalakan global
-    if not matched_any_seg and audio_total_sec and audio_total_sec > 1.0 and prepared:
-        cur_total = sum(c["_target_dur"] for c in prepared)
+    if not matched_any_seg and audio_total_sec and audio_total_sec > 1.0 and ordered_clips:
+        cur_total = sum(c["_target_dur"] for c in ordered_clips)
         if cur_total > 0:
             ratio = audio_total_sec / cur_total
-            for c in prepared:
+            for c in ordered_clips:
                 c["_target_dur"] = round(max(1.8, min(7.5, c["_target_dur"] * ratio)), 3)
 
     # Tandai batas segmen untuk transisi fade antar babak
@@ -399,24 +492,47 @@ def sync_clip_durations(
         group[0]["_fade_in"] = 0.35 if s_idx > 0 else 0.45
         group[-1]["_fade_out"] = 0.35 if s_idx < len(seg_order) - 1 else 0.8
 
-    return prepared
+    return ordered_clips
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Auto-edit & render video final Vigor Film (1080p 30fps, zoom/slowmo/speedup/flip/grade/watermark + sinkron VO & BGM)."
+        description="Auto-edit & render video final Vigor Film (1080p 30fps, acak scene ringan, zoom/slowmo/speedup/flip/blur/grade/watermark + sinkron VO & BGM)."
     )
     parser.add_argument("--video", required=True, help="Path file video film sumber.")
     parser.add_argument("--plan", required=True, help="Path file clips_plan.json.")
     parser.add_argument("--out", required=True, help="Folder output untuk menyimpan video final, klip, dan thumbnail.")
     parser.add_argument("--audio", default=None, help="Path audio final (voice_over_with_bgm.mp3 atau voice_over_full.mp3).")
     parser.add_argument("--vo-manifest", default=None, help="Path vo_manifest.csv untuk sinkronisasi otomatis per segmen.")
-    parser.add_argument("--pause-ms", type=int, default=600, help="Jeda antar segmen VO dalam ms (harus sama dengan generate_vo.py). Default: 600.")
+    parser.add_argument("--pause-ms", type=int, default=600, help="Jeda antar segmen VO dalam ms (fallback jika slot_duration_sec tidak ada). Default: 600.")
     parser.add_argument("--width", type=int, default=1920, help="Lebar output (px). Default: 1920.")
     parser.add_argument("--height", type=int, default=1080, help="Tinggi output (px). Default: 1080.")
     parser.add_argument("--fps", type=int, default=30, help="Framerate output. Default: 30.")
     parser.add_argument("--watermark", default="VIGOR FILM", help='Teks watermark tipis di pojok kanan atas ("" untuk nonaktif). Default: "VIGOR FILM".')
     parser.add_argument("--no-grade", action="store_true", help="Nonaktifkan color grading sinematik & vignette.")
+    parser.add_argument(
+        "--shuffle-mode",
+        choices=("smart", "none"),
+        default="smart",
+        help="Acak ringan urutan scene dalam tiap segmen (smart = aktif default, none = urut linier).",
+    )
+    parser.add_argument(
+        "--shuffle-window",
+        type=int,
+        default=5,
+        help="Ukuran jendela lokal pengacakan klip per segmen. Default: 5.",
+    )
+    parser.add_argument(
+        "--no-callback",
+        action="store_true",
+        help="Nonaktifkan sisipan reaction/callback beat berulang pada segmen panjang.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Seed pengacakan agar hasil reproducible (0 untuk acak penuh setiap run). Default: 42.",
+    )
     parser.add_argument("--final-name", default="VigorFilm_Final.mp4", help="Nama file video final. Default: VigorFilm_Final.mp4.")
     parser.add_argument("--workers", type=int, default=2, help="Jumlah worker paralel FFmpeg (default: 2 agar stabil di 1080p).")
     args = parser.parse_args()
@@ -462,14 +578,23 @@ def main() -> int:
         if extract_thumbnail(video_path, ts, out_thumb):
             thumbs_created.append(out_thumb.name)
 
-    # 2. Siapkan & sinkronkan rencana durasi tiap klip terhadap VO
+    # 2. Siapkan, acak ringan per segmen, & sinkronkan rencana durasi tiap klip terhadap VO
     raw_clips = plan.get("clips") or []
-    synced_clips = sync_clip_durations(raw_clips, seg_durations, audio_duration)
+    synced_clips = sync_clip_durations(
+        raw_clips,
+        seg_durations,
+        audio_duration,
+        shuffle_mode=args.shuffle_mode,
+        shuffle_window=args.shuffle_window,
+        allow_callback=not args.no_callback,
+        seed=args.seed,
+    )
 
     # 3. Render setiap klip dengan efek (paralel 2 worker agar cepat & aman memori)
     tasks: list[dict[str, Any]] = []
     for idx, c in enumerate(synced_clips):
-        clip_id = sanitize_filename(str(c.get("id") or f"clip_{idx + 1:03d}"))
+        order_num = idx + 1
+        clip_id = sanitize_filename(str(c.get("id") or f"clip_{order_num:03d}"))
         eff = str(c.get("effect") or "auto").strip().lower()
         if eff == "auto" or eff not in ("zoom_in", "zoom_out", "slowmo", "speedup", "steady"):
             eff = AUTO_EFFECT_CYCLE[idx % len(AUTO_EFFECT_CYCLE)]
@@ -481,10 +606,13 @@ def main() -> int:
             blur_val = "none"
         else:
             blur_val = str(raw_blur).strip().lower() or "none"
-        out_clip = clips_dir / f"{clip_id}.mp4"
+        # Beri prefiks nomor urut tayang (001_, 002_, ...) agar langsung urut saat drag ke CapCut
+        out_clip = clips_dir / f"{order_num:03d}_{clip_id}.mp4"
         tasks.append(
             {
-                "order": idx + 1,
+                "order": order_num,
+                "source_order": c.get("_source_order", order_num),
+                "is_callback": bool(c.get("_is_callback", False)),
                 "clip_id": clip_id,
                 "segment_id": c["_seg_id"],
                 "segment": c.get("segment", c["_seg_id"]),
@@ -534,6 +662,7 @@ def main() -> int:
     manifest_rows: list[dict[str, Any]] = []
     skipped: list[str] = []
     blurred_count = 0
+    callback_count = 0
 
     for order in sorted(results_by_order.keys()):
         t, ok = results_by_order[order]
@@ -541,10 +670,14 @@ def main() -> int:
             created_clips.append(t["out_path"])
             if t["blur"] != "none":
                 blurred_count += 1
+            if t["is_callback"]:
+                callback_count += 1
             actual_dur = round(get_duration(t["out_path"]), 2)
             manifest_rows.append(
                 {
                     "order": order,
+                    "source_order": t["source_order"],
+                    "is_callback": t["is_callback"],
                     "id": t["clip_id"],
                     "segment_id": t["segment_id"],
                     "segment": t["segment"],
@@ -566,6 +699,8 @@ def main() -> int:
     with manifest_path.open("w", encoding="utf-8", newline="") as f:
         fieldnames = [
             "order",
+            "source_order",
+            "is_callback",
             "id",
             "segment_id",
             "segment",
@@ -667,7 +802,9 @@ def main() -> int:
         "resolution": f"{args.width}x{args.height}@{args.fps}fps",
         "watermark": args.watermark or None,
         "color_grade": not args.no_grade,
+        "shuffle_mode": args.shuffle_mode,
         "clips_rendered": len(created_clips),
+        "callback_clips": callback_count,
         "blurred_clips": blurred_count,
         "clips_skipped": skipped,
         "thumbnails_created": thumbs_created,

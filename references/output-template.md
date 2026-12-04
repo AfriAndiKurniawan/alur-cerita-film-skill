@@ -105,6 +105,7 @@ File ini dibaca langsung oleh `scripts/render_recap_video.py` (dan `scripts/cut_
 - `segment_id` harus sama persis dengan `id` di `vo_script.json` agar durasi klip tiap segmen otomatis sinkron dengan durasi aktual audio VO (`slot_duration_sec` di `vo_manifest.csv`).
 - `effect`: `"zoom_in"` | `"zoom_out"` | `"slowmo"` (aksi/klimaks/twist) | `"speedup"` (transisi) | `"steady"` | `"auto"`.
 - `flip`: `true` (horizontal mirror selektif — **hanya** untuk adegan tanpa teks penting di layar) atau `false`.
+- `pin` *(opsional)*: `true` jika posisi klip ini tidak boleh digeser saat pengacakan ringan dalam segmen (`--shuffle-mode smart`), misal momen *plot twist* puncak.
 - `blur` *(Sensor YouTube-Safe — diterapkan sebelum watermark)*:
   - `"none"` (default — normal)
   - `"gore"` — hitam-putih + blur ringan (untuk adegan darah / luka / kekerasan agar aman dari deteksi warna merah darah YouTube)

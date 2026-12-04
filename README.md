@@ -19,8 +19,8 @@ Custom AI Agent Skill untuk mengubah file film berdurasi panjang (termasuk film 
    - 5 ide judul menarik & aman.
    - 3 konsep thumbnail beserta file gambar frame asli beresolusi penuh dari film.
    - Deskripsi SEO YouTube + daftar chapter + hashtag + catatan Fair Use.
-5. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`) + Sensor Blur YouTube-Safe**
-   - Merender otomatis video jadi utuh **1080p Full HD (`1920×1080`, 30fps)** dengan klip cepat **3–4 detik** sinkron otomatis terhadap `slot_duration_sec` VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark **`VIGOR FILM`**, serta **sensor blur otomatis aman YouTube** (`gore` hitam-putih+blur untuk darah/luka, `center` blur tengah, `full` blur penuh, dan `box:x,y,w,h` presisi).
+5. **Auto-Edit & Render Video Utuh 1080p 30fps (`VigorFilm_Final.mp4`) + Acak Scene Ringan + Sensor Blur YouTube-Safe**
+   - Merender otomatis video jadi utuh **1080p Full HD (`1920×1080`, 30fps)** dengan klip cepat **3–4 detik** sinkron otomatis terhadap `slot_duration_sec` VO, **acak ringan urutan scene di dalam tiap segmen + sisipan *callback beat*** (`A, C, E, B, F, D, C` — tetap menjaga alur antar babak & klip bertanda `pin: true`), variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, *color grading* sinematik + vignette, transisi fade antar babak, watermark **`VIGOR FILM`**, serta **sensor blur otomatis aman YouTube** (`gore`, `center`, `full`, `box:x,y,w,h`).
    - Sekaligus menyertakan **aset terpisah** (`clips_all.zip`, `voice_over_full.mp3`, `voice_over_with_bgm.mp3`, `vo_segments/`, `thumbnails/`, `clips_manifest.csv`) di Google Drive agar mudah dipoles lagi di CapCut jika diperlukan.
 
 ## 📁 Struktur Skill

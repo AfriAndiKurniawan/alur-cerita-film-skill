@@ -204,10 +204,12 @@ Baca `references/channel-persona.md` dan `references/output-template.md`, lalu s
      --vo-manifest "<WORK_DIR>/output/vo/vo_manifest.csv" \
      --out "<WORK_DIR>/output/render" \
      --width 1920 --height 1080 --fps 30 \
+     --shuffle-mode smart \
      --watermark "VIGOR FILM"
    ```
-   - Otomatis merender **1 video jadi utuh 1080p Full HD (`VigorFilm_Final.mp4`)** lengkap dengan klip 3–4 detik yang disinkronkan per segmen VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, color grading sinematik + vignette, transisi fade antar babak, watermark tipis `"VIGOR FILM"`, dan audio VO+BGM terpasang.
-   - Sekaligus menghasilkan **`clips_all.zip`** (seluruh klip terpisah hasil edit untuk poles cepat di CapCut), **`clips_manifest.csv`**, dan 3 gambar kandidat **`thumbnails/thumb_01..03.jpg`**.
+   - **Auto-Acak Scene Ringan (`--shuffle-mode smart`, aktif default):** Otomatis mengacak urutan klip secara terkendali di dalam jendela lokal per segmen (misal `A,B,C,D,E,F` → `A,C,E,B,F,D` + sisipan 1 *callback/reaction beat* seperti `A,F,H,B,H` pada segmen panjang) agar visual dinamis & tidak linier, sementara klip pembuka segmen dan klip `"pin": true` (misal momen *twist* penting) tetap terkunci di posisinya.
+   - Otomatis merender **1 video jadi utuh 1080p Full HD (`VigorFilm_Final.mp4`)** lengkap dengan klip 3–4 detik yang disinkronkan per segmen VO, variasi efek (`zoom_in`, `zoom_out`, `slowmo`, `speedup`, `steady`), *selective flip*, sensor `blur` aman YouTube, color grading sinematik + vignette, transisi fade antar babak, watermark tipis `"VIGOR FILM"`, dan audio VO+BGM terpasang.
+   - Sekaligus menghasilkan **`clips_all.zip`** (seluruh klip terpisah sudah diberi prefiks urutan tayang `001_`, `002_`, ... untuk poles cepat di CapCut), **`clips_manifest.csv`**, dan 3 gambar kandidat **`thumbnails/thumb_01..03.jpg`**.
    - *(Jika user secara eksplisit hanya minta potongan klip mentah tanpa render video utuh, gunakan `scripts/cut_clips.py`.)*
 
 2. **Upload Seluruh Paket ke Google Drive (Video Jadi + Aset Terpisah):**

@@ -121,16 +121,16 @@ Gunakan `--sub` jika ada subtitle eksternal, atau `--transcribe` jika tidak ada 
      --detect-cuts
    ```
    Inspeksi `storyboards/zoom_*.jpg` dan `scene_cuts.json` agar setiap titik potong pas pada batas cut kamera asli (bukan memotong di tengah gerakan!).
-2. **Slot `__cold_open__`:** 3–5 klip cepat (`1.5–2.2s`, `"keep_audio": true`) + 1 klip `"type": "black_pause"` (`2.5s`).
-3. **Slot `01_intro`:** Klip pengantar film dengan `"fade_in": 0.5` di klip pertama.
+2. **Slot `__cold_open__`:** 3–5 klip cepat (`1.5–2.2s`, `"keep_audio": true`, `1.0×` normal) + 1 klip `"type": "black_pause"` (`2.5s`).
+3. **Slot `01_intro`:** 4–5 klip spektakuler Babak 2/3 dengan `"effect": "intro_slow"` (`0.55×` smooth motion-blended slow-mo ala Mr.Babao!) + `"fade_in": 0.5` di klip pertama.
 4. **Slot `__title_card__`:** 1 klip `"type": "title_card"`, `"text": "JUDUL FILM TAHUN"`.
 5. **Slot Badan Cerita (`02_...` dst.):**
    - Klip pertama pasca Title Card diberi `"fade_in": 0.4`.
-   - Seluruh klip disusun **100% runtut kronologis mengikuti adegan film** (*Scene-Flow Compression*: potong bagian lambat di dalam adegan, biarkan durasi shot elastis `1.5s–10.0s` sesuai konteks — **NOL acak klip, NOL `zoompan` palsu**!).
-   - Setiap slot `<seg_id>__break` diisi 1–2 klip `"keep_audio": true` (suara asli film murni!) + `"audio_subtitle"` terjemahan Indonesia singkat (gaya Netflix bersih tanpa kotak hitam) bila ada dialog berbahasa asing.
+   - Seluruh klip disusun **100% runtut kronologis mengikuti adegan film** (*Scene-Flow Compression*: gunakan `"effect": "cinematic_slow"` (`0.68×` smooth slow-mo anti-Content ID bersih ala Mr.Babao) pada klip narasi dramatis non-dialog, dan `"effect": "steady"` (`1.0×`) pada aksi cepat — **NOL acak klip, NOL flip, NOL `zoompan` palsu**!).
+   - Setiap slot `<seg_id>__break` diisi 1–2 klip `"keep_audio": true` (otomatis terkunci `1.0×` dan terkalibrasi `-18.5 LUFS` agar tidak mengagetkan telinga!) + `"audio_subtitle"` terjemahan Indonesia singkat (gaya Netflix bersih tanpa kotak hitam) bila film sumber tanpa hardsub.
 6. **Slot `99_outro__pre` & `99_outro`:**
    - `99_outro__pre`: `"type": "black_pause"` (`5.5s`).
-   - `99_outro`: **Ending Flashback Montage** (6–10 klip momen hangat/emosional dari sepanjang film, durasi `2.5–4.5s`).
+   - `99_outro`: **Ending Flashback Montage** (6–10 klip kronologis momen hangat/emosional dari awal–akhir film, `"effect": "intro_slow"` / `"cinematic_slow"`).
 7. **Sensor YouTube-Safe (`blur`) & 3 `thumbnail_frames` Full HD bersih.**
 
 ### Tahap 7 — Render Video Final Clean Cinema 1080p 24fps (`VigorFilm_Final.mp4`)
@@ -142,7 +142,7 @@ python3 "<SKILL_DIR>/scripts/render_recap_video.py" \
   --timeline "<WORK_DIR>/output/vo/timeline_manifest.json" \
   --out "<WORK_DIR>/output/render" \
   --width 1920 --height 1080 --fps 24 \
-  --cinema-bars 21 \
+  --fit-mode fit_native \
   --watermark "Vigor Film" \
   --watermark-style dual \
   --crop-bottom 0.0 \
@@ -150,7 +150,7 @@ python3 "<SKILL_DIR>/scripts/render_recap_video.py" \
   --resume \
   --workers 2
 ```
-*(Ganti `--crop-bottom 0.14` jika film sumber memiliki hardsub/iklan bawaan di bagian bawah; ganti `--cinema-bars 0` untuk 16:9 penuh.)*
+*(Default `--fit-mode fit_native` mempertahankan rasio asli film tanpa crop/zoom persis seperti Mr.Babao; gunakan `--crop-bottom 0.14` hanya jika film sumber punya banner iklan/hardsub yang harus dipotong.)*
 
 **QA Visual & Audio Wajib Sebelum Upload:**
 - Inspeksi frame Cold Open, Title Card, 1 frame badan cerita, 1 frame subtitle dialog `keep_audio`, dan 3 thumbnail via `view_file` untuk memastikan dual watermark rapi, subtitle bersih tanpa kotak hitam, dan visual 100% bebas artefak.

@@ -370,6 +370,7 @@ def render_single_clip(
     blur: str,
     color_grade: bool,
     cinema_bars: int,
+    fit_mode: str,
     watermark: str,
     watermark_style: str,
     reg_font: str | None,
@@ -390,8 +391,15 @@ def render_single_clip(
         if get_duration(out_path) > 0.4:
             return True
 
-    eff_actual = "steady" if (keep_audio and effect in ("slowmo", "speedup")) else effect
-    if eff_actual == "slowmo":
+    # Klip dialog/SFX asli (keep_audio) WAJIB 1.0x agar suara & gerak bibir 100% sinkron
+    eff_actual = "steady" if (keep_audio and effect in ("slowmo", "cinematic_slow", "intro_slow", "speedup")) else effect
+    if eff_actual == "intro_slow":
+        speed_factor = 0.55
+        src_needed = target_dur * speed_factor
+    elif eff_actual == "cinematic_slow":
+        speed_factor = 0.68
+        src_needed = target_dur * speed_factor
+    elif eff_actual == "slowmo":
         speed_factor = 0.75
         src_needed = target_dur * speed_factor
     elif eff_actual == "speedup":
@@ -418,21 +426,27 @@ def render_single_clip(
         keep_ratio = max(0.70, min(0.98, 1.0 - crop_bottom))
         pre_blur_vf.append(f"crop=iw:trunc(ih*{keep_ratio:.4f}/2)*2:0:0")
 
-    # Framing bersih 16:9 atau cinema 1.85:1 (tanpa crop/zoom berlebihan)
-    pre_blur_vf.append(
-        f"scale={width}:{active_h}:force_original_aspect_ratio=increase,crop={width}:{active_h}"
-    )
-    if bars > 0:
-        pad_y = (height - active_h) // 2
-        pre_blur_vf.append(f"pad={width}:{height}:0:{pad_y}:black")
+    # Framing v3.1: default 'fit_native' (0% crop, 0% zoom — persis Mr.Babao 1920x1040 -> 1920x1080!)
+    if fit_mode == "fit_native" and crop_bottom <= 0.01 and bars == 0:
+        pre_blur_vf.append(
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black"
+        )
+    else:
+        pre_blur_vf.append(
+            f"scale={width}:{active_h}:force_original_aspect_ratio=increase,crop={width}:{active_h}"
+        )
+        if bars > 0:
+            pad_y = (height - active_h) // 2
+            pre_blur_vf.append(f"pad={width}:{height}:0:{pad_y}:black")
 
     if flip:
         pre_blur_vf.append("hflip")
 
-    # Default v3.0 adalah 'steady' murni (nol zoompan palsu!)
-    if eff_actual == "slowmo":
+    # v3.1: Smooth motion-blended slow-mo (0.55x / 0.68x / 0.75x) sebagai perisai anti-Content ID bersih ala Mr.Babao
+    if eff_actual in ("intro_slow", "cinematic_slow", "slowmo"):
         pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
-        pre_blur_vf.append(f"fps={fps}")
+        pre_blur_vf.append(f"minterpolate=fps={fps}:mi_mode=blend")
     elif eff_actual == "speedup":
         pre_blur_vf.append(f"setpts={1.0 / speed_factor:.4f}*PTS")
         pre_blur_vf.append(f"fps={fps}")
@@ -531,7 +545,7 @@ def render_single_clip(
         "-ss",
         f"{start_sec:.3f}",
         "-t",
-        f"{src_needed + 0.40:.3f}",
+        f"{src_needed + 0.45:.3f}",
         "-i",
         str(video_path),
     ]
@@ -559,11 +573,12 @@ def render_single_clip(
     if include_audio_stream:
         if keep_audio:
             fade_out_st = max(0.0, target_dur - 0.08)
+            # Kalibrasi v3.1 ala Mr.Babao (-18.5 LUFS): ledakan/teriakan film terasa hidup tanpa mengagetkan telinga!
             fc_parts.append(
                 f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,"
                 f"highpass=f=55,atrim=0:{target_dur:.3f},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:st=0:d=0.06,afade=t=out:st={fade_out_st:.3f}:d=0.08,"
-                f"loudnorm=I=-15.5:TP=-1.5:LRA=10[aout]"
+                f"loudnorm=I=-18.5:TP=-1.5:LRA=9[aout]"
             )
             audio_map_args = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
         elif ambient_sfx_db is not None:
@@ -740,7 +755,13 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=1920, help="Lebar output (px). Default: 1920.")
     parser.add_argument("--height", type=int, default=1080, help="Tinggi output (px). Default: 1080.")
     parser.add_argument("--fps", type=int, default=24, help="Framerate output native cinema. Default: 24.")
-    parser.add_argument("--cinema-bars", type=int, default=None, help="Tinggi bar hitam tipis atas & bawah dalam px (misal 21 untuk 1.85:1, 0 untuk 16:9 penuh).")
+    parser.add_argument("--cinema-bars", type=int, default=None, help="Tinggi bar hitam tipis atas & bawah dalam px (opsional; 0 + fit_native mempertahankan rasio asli film tanpa crop).")
+    parser.add_argument(
+        "--fit-mode",
+        choices=("fit_native", "fill"),
+        default=None,
+        help="Mode framing: fit_native = 0%% crop/zoom persis Mr.Babao (DEFAULT), fill = penuh 16:9 crop.",
+    )
     parser.add_argument("--watermark", default=None, help='Teks watermark bersih (default "Vigor Film"; "" untuk nonaktif).')
     parser.add_argument(
         "--watermark-style",
@@ -788,6 +809,7 @@ def main() -> int:
     watermark = args.watermark if args.watermark is not None else str(plan.get("watermark", "Vigor Film"))
     watermark_style = args.watermark_style or str(plan.get("watermark_style") or "dual")
     cinema_bars = args.cinema_bars if args.cinema_bars is not None else int(plan.get("cinema_bars") or 0)
+    fit_mode = args.fit_mode or str(plan.get("fit_mode") or "fit_native")
 
     clips_dir = out_dir / "clips"
     thumbs_dir = out_dir / "thumbnails"
@@ -834,7 +856,7 @@ def main() -> int:
         clip_id = sanitize_filename(str(c.get("id") or f"clip_{order_num:03d}"))
         ctype = c["_type"]
         eff = str(c.get("effect") or "steady").strip().lower()
-        if eff not in ("steady", "zoom_in", "zoom_out", "slowmo", "speedup"):
+        if eff not in ("steady", "cinematic_slow", "intro_slow", "slowmo", "speedup", "zoom_in", "zoom_out"):
             eff = "steady"
         flip = bool(c.get("flip", False))
         raw_blur = c.get("blur")
@@ -904,6 +926,7 @@ def main() -> int:
             blur=t["blur"],
             color_grade=args.enable_grade,
             cinema_bars=cinema_bars,
+            fit_mode=fit_mode,
             watermark=watermark,
             watermark_style=watermark_style,
             reg_font=reg_font,
@@ -1111,10 +1134,11 @@ def main() -> int:
             final_duration_hms = format_ts(get_duration(final_path))
 
     summary = {
-        "engine_version": "3.0-cinema",
+        "engine_version": "3.1-cinema-mrbabao",
         "final_video": final_video_name,
         "final_duration_hms": final_duration_hms,
         "resolution": f"{args.width}x{args.height}@{args.fps}fps",
+        "fit_mode": fit_mode,
         "cinema_bars_px": cinema_bars,
         "watermark": watermark or None,
         "watermark_style": watermark_style,
